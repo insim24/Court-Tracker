@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchByPartyName, type PartyType } from "@/lib/adapters/cgat-srinagar";
+import { searchByPartyName, type PartyType } from "@/lib/adapters/cgat-cases";
+import { benchFromSlug } from "@/lib/benches";
 
-export async function GET(request: NextRequest) {
+export async function GET(
+  request: NextRequest,
+  ctx: RouteContext<"/api/cgat/[bench]/party-search">,
+) {
+  const bench = benchFromSlug((await ctx.params).bench);
+  if (!bench) {
+    return NextResponse.json({ error: "Unknown bench" }, { status: 404 });
+  }
   const { searchParams } = new URL(request.url);
   const partyType = Number(searchParams.get("partyType")) as PartyType;
   const partyName = searchParams.get("partyName");
@@ -17,7 +25,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const results = await searchByPartyName({ partyType, partyName });
+    const results = await searchByPartyName({ bench, partyType, partyName });
     return NextResponse.json(results);
   } catch (err) {
     return NextResponse.json(

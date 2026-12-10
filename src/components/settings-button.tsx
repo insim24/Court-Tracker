@@ -36,17 +36,15 @@ export function SettingsButton() {
   }, [open]);
 
   return (
-    <div className="fixed right-4 bottom-4 z-50">
+    <div className="relative">
       {open && (
         <div
           ref={panelRef}
           role="menu"
           aria-label="Choose theme"
-          className="absolute right-0 bottom-14 w-56 rounded-2xl border border-border bg-surface p-2 shadow-lg"
+          className="absolute top-11 right-0 z-50 w-60 rounded-2xl border border-border bg-surface p-2 shadow-raised"
         >
-          <p className="px-2 pt-1 pb-2 text-xs font-medium text-muted">
-            Theme
-          </p>
+          <p className="eyebrow px-2 pt-1 pb-2">Theme</p>
           <ul className="flex flex-col gap-0.5">
             {THEMES.map((t) => {
               const selected = t.id === theme;
@@ -60,7 +58,10 @@ export function SettingsButton() {
                       setTheme(t.id);
                       setOpen(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-surface-hover"
+                    className={[
+                      "flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left text-sm text-foreground transition-colors hover:bg-surface-hover",
+                      selected ? "bg-accent-bg" : "",
+                    ].join(" ")}
                   >
                     <span
                       className="flex h-5 w-5 flex-shrink-0 items-center justify-center overflow-hidden rounded-full border border-border"
@@ -73,7 +74,7 @@ export function SettingsButton() {
                     </span>
                     <span className="flex-1">{t.name}</span>
                     {selected && (
-                      <span className="text-accent" aria-hidden="true">
+                      <span className="text-accent-strong" aria-hidden="true">
                         ✓
                       </span>
                     )}
@@ -87,11 +88,11 @@ export function SettingsButton() {
       <button
         ref={buttonRef}
         type="button"
-        aria-label="Settings"
+        aria-label="Theme settings"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-lg transition-transform hover:scale-105 active:scale-95"
+        className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-muted shadow-sm transition-colors hover:bg-surface-hover hover:text-foreground active:scale-95"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -101,7 +102,7 @@ export function SettingsButton() {
           strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="h-5 w-5"
+          className="h-[18px] w-[18px]"
           aria-hidden="true"
         >
           <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />

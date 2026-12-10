@@ -6,5 +6,5 @@ export type CaseFileRow = {
   case_id: string;
   file_name: string;
   size_bytes: number | null;
-  created_at: string;
+  uploaded_at: string;
 };

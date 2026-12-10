@@ -1,4 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { caseBench, type Bench } from "@/lib/benches";
+
+// CAT case numbers are only unique within a bench, so a tracked case is
+// identified by bench + case number.
+export function benchCaseKey(bench: string, caseNo: string): string {
+  return `${bench}|${caseNo}`;
+}
 
 // Uppercases, turns punctuation into spaces and collapses whitespace, then
 // pads with spaces so names can be matched on whole-word boundaries
@@ -33,6 +40,7 @@ export function matchWatchedAdvocate(
 }
 
 export type TrackedListing = {
+  bench: Bench;
   caseId: string;
   caseTitle: string;
   caseNumber: string;
@@ -40,19 +48,21 @@ export type TrackedListing = {
   serialNo: number | null;
 };
 
-// Cross-references a day's causelist entries against the user's tracked
-// cases by case_number. Shared by the Cause List Watcher page and the
-// display-board alert check.
+// Cross-references a day's causelist entries for one bench against the
+// user's tracked cases on that bench. Shared by the Cause List Watcher
+// page and the display-board alert check.
 export async function getTrackedListingsForDate(
   supabase: SupabaseClient,
   date: string,
+  bench: Bench,
 ): Promise<TrackedListing[]> {
   const [entriesRes, casesRes] = await Promise.all([
     supabase
       .from("causelist_entries")
       .select("case_no, court_no, serial_no")
-      .eq("causelist_date", date),
-    supabase.from("cases").select("id, title, case_number"),
+      .eq("causelist_date", date)
+      .eq("bench", bench),
+    supabase.from("cases").select("*"),
   ]);
 
   const entries =
@@ -61,12 +71,17 @@ export async function getTrackedListingsForDate(
       | null) ?? [];
   const cases =
     (casesRes.data as
-      | { id: string; title: string; case_number: string | null }[]
+      | {
+          id: string;
+          title: string;
+          case_number: string | null;
+          bench?: string | null;
+        }[]
       | null) ?? [];
 
   const caseByNumber = new Map(
     cases
-      .filter((c) => c.case_number)
+      .filter((c) => c.case_number && caseBench(c.bench) === bench)
       .map((c) => [c.case_number as string, c]),
   );
 
@@ -75,6 +90,7 @@ export async function getTrackedListingsForDate(
     const match = caseByNumber.get(entry.case_no);
     if (match) {
       result.push({
+        bench,
         caseId: match.id,
         caseTitle: match.title,
         caseNumber: match.case_number as string,

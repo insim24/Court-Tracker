@@ -1,9 +1,9 @@
+import { BENCH_SCHEMA_ID, type Bench } from "@/lib/benches";
+
 const CGAT_API_BASE = "https://cgat.gov.in/catapi";
 
-// Central Administrative Tribunal, Srinagar Bench. Each bench has its own
-// numeric schema id in CGAT's backend; this was read off the network
-// requests the bench's own case-status page sends.
-const SRINAGAR_SCHEMA_ID = 119;
+// Every function here takes the bench (Srinagar or Jammu) to query; see
+// src/lib/benches.ts for the schema ids.
 
 export const CASE_TYPES = {
   1: "Original Application",
@@ -41,19 +41,21 @@ export type CgatCaseResult = {
 };
 
 export type CaseNoSearchParams = {
+  bench: Bench;
   caseTypeId: CaseTypeId;
   caseNo: string | number;
   caseYear: string | number;
 };
 
 export async function searchCaseByCaseNo({
+  bench,
   caseTypeId,
   caseNo,
   caseYear,
 }: CaseNoSearchParams): Promise<CgatCaseResult[]> {
   const body = new FormData();
   body.append("casetypeId", String(caseTypeId));
-  body.append("catschemaId", String(SRINAGAR_SCHEMA_ID));
+  body.append("catschemaId", String(BENCH_SCHEMA_ID[bench]));
   body.append("caseNo", String(caseNo));
   body.append("caseYear", String(caseYear));
 
@@ -64,7 +66,7 @@ export async function searchCaseByCaseNo({
 
   if (!res.ok) {
     throw new Error(
-      `CGAT Srinagar case search failed: ${res.status} ${res.statusText}`,
+      `CGAT ${bench} case search failed: ${res.status} ${res.statusText}`,
     );
   }
 
@@ -88,16 +90,18 @@ export type CgatAdvocateSearchResult = {
 };
 
 export type AdvocateSearchParams = {
+  bench: Bench;
   advType: AdvocateType;
   advName: string;
 };
 
 export async function searchByAdvocateName({
+  bench,
   advType,
   advName,
 }: AdvocateSearchParams): Promise<CgatAdvocateSearchResult[]> {
   const body = new FormData();
-  body.append("catschemaId", String(SRINAGAR_SCHEMA_ID));
+  body.append("catschemaId", String(BENCH_SCHEMA_ID[bench]));
   body.append("advType", String(advType));
   body.append("advName", advName.toLowerCase());
 
@@ -108,7 +112,7 @@ export async function searchByAdvocateName({
 
   if (!res.ok) {
     throw new Error(
-      `CGAT Srinagar advocate search failed: ${res.status} ${res.statusText}`,
+      `CGAT ${bench} advocate search failed: ${res.status} ${res.statusText}`,
     );
   }
 
@@ -135,16 +139,18 @@ export type CgatPartySearchResult = {
 };
 
 export type PartySearchParams = {
+  bench: Bench;
   partyType: PartyType;
   partyName: string;
 };
 
 export async function searchByPartyName({
+  bench,
   partyType,
   partyName,
 }: PartySearchParams): Promise<CgatPartySearchResult[]> {
   const body = new FormData();
-  body.append("catschemaId", String(SRINAGAR_SCHEMA_ID));
+  body.append("catschemaId", String(BENCH_SCHEMA_ID[bench]));
   body.append("partyType", String(partyType));
   body.append("partyName", partyName.toLowerCase());
 
@@ -155,7 +161,7 @@ export async function searchByPartyName({
 
   if (!res.ok) {
     throw new Error(
-      `CGAT Srinagar party name search failed: ${res.status} ${res.statusText}`,
+      `CGAT ${bench} party name search failed: ${res.status} ${res.statusText}`,
     );
   }
 
@@ -163,16 +169,18 @@ export async function searchByPartyName({
 }
 
 export type DiarySearchParams = {
+  bench: Bench;
   diaryNo: string | number;
   diaryYear: string | number;
 };
 
 async function getMoreDetailUrl({
+  bench,
   diaryNo,
   diaryYear,
 }: DiarySearchParams): Promise<string> {
   const body = new FormData();
-  body.append("catschemaId", String(SRINAGAR_SCHEMA_ID));
+  body.append("catschemaId", String(BENCH_SCHEMA_ID[bench]));
   body.append("dairyNo", String(diaryNo));
   body.append("dairyYear", String(diaryYear));
 
@@ -183,14 +191,14 @@ async function getMoreDetailUrl({
 
   if (!res.ok) {
     throw new Error(
-      `CGAT Srinagar additional detail lookup failed: ${res.status} ${res.statusText}`,
+      `CGAT ${bench} additional detail lookup failed: ${res.status} ${res.statusText}`,
     );
   }
 
   const data: { "More Detail"?: string } = await res.json();
   const url = data["More Detail"];
   if (!url) {
-    throw new Error("CGAT Srinagar additional detail lookup returned no URL");
+    throw new Error(`CGAT ${bench} additional detail lookup returned no URL`);
   }
   return url;
 }
@@ -236,11 +244,12 @@ function parseLegacyDetailPage(html: string): CgatCaseDetail {
 export async function getCaseDetailByDiary(
   params: DiarySearchParams,
 ): Promise<CgatCaseDetail> {
+  const { bench } = params;
   const url = await getMoreDetailUrl(params);
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(
-      `CGAT Srinagar detail page fetch failed: ${res.status} ${res.statusText}`,
+      `CGAT ${bench} detail page fetch failed: ${res.status} ${res.statusText}`,
     );
   }
   return parseLegacyDetailPage(await res.text());
@@ -265,11 +274,15 @@ export async function refreshCase(
   const results = await searchCaseByCaseNo(params);
   const match = results[0];
   if (!match) {
-    throw new Error("No matching case found on CGAT Srinagar");
+    throw new Error(`No matching case found on CGAT ${params.bench}`);
   }
 
   const [diaryNo, diaryYear] = match.diaryno.split("/");
-  const detail = await getCaseDetailByDiary({ diaryNo, diaryYear });
+  const detail = await getCaseDetailByDiary({
+    bench: params.bench,
+    diaryNo,
+    diaryYear,
+  });
 
   return {
     caseno: match.caseno,

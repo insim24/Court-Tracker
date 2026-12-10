@@ -22,7 +22,7 @@ function SaveButton() {
     <button
       type="submit"
       disabled={pending}
-      className="rounded-full bg-foreground px-3 py-1 text-xs font-medium text-background disabled:opacity-50"
+      className="btn btn-sm btn-primary"
     >
       {pending ? "Saving…" : "Save"}
     </button>
@@ -59,11 +59,13 @@ export function NextHearingEditor({
   if (!editing) {
     return (
       <span className={`inline-flex items-center gap-2 ${className}`}>
-        {formatDate(value)}
+        <span className={value ? "font-medium text-foreground tabular-nums" : "text-muted"}>
+          {formatDate(value)}
+        </span>
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="text-xs font-normal text-accent hover:underline"
+          className="btn btn-sm btn-ghost min-h-7 px-2"
           aria-label="Edit next hearing date"
         >
           {value ? "Edit" : "Set"}
@@ -81,23 +83,23 @@ export function NextHearingEditor({
         defaultValue={value ?? ""}
         aria-label="Next hearing date"
         autoFocus
-        className="rounded border border-border bg-transparent px-2 py-1 text-sm text-foreground"
+        className="input py-1.5"
       />
       <div className="flex items-center gap-2">
         <SaveButton />
         <button
           type="button"
           onClick={() => setEditing(false)}
-          className="text-xs text-muted hover:underline"
+          className="btn btn-sm btn-ghost"
         >
           Cancel
         </button>
       </div>
-      <span className="text-[11px] text-zinc-500">
+      <span className="text-[11px] text-muted">
         Leave empty and save to clear.
       </span>
       {state.error && (
-        <span className="text-xs text-red-600" role="alert">
+        <span className="text-error text-xs" role="alert">
           {state.error}
         </span>
       )}

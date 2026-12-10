@@ -1,5 +1,5 @@
 import cron from "node-cron";
-import { syncLatestCauselist } from "@/lib/causelist-sync";
+import { syncLatestCauselists } from "@/lib/causelist-sync";
 
 // Runs once a day at 18:00 server time (chosen as a reasonable time for the
 // tribunal to have published the next hearing day's causelist by). Only
@@ -11,13 +11,14 @@ const DAILY_SCHEDULE = "0 18 * * *";
 let started = false;
 
 async function runSync() {
-  const result = await syncLatestCauselist();
-  if (result.error !== null) {
-    console.error("[causelist-scheduler] sync failed:", result.error);
-  } else {
-    console.log(
-      `[causelist-scheduler] synced ${result.count} entries for ${result.causelistDate}`,
-    );
+  for (const result of await syncLatestCauselists()) {
+    if (result.error !== null) {
+      console.error(`[causelist-scheduler] ${result.bench} sync failed:`, result.error);
+    } else {
+      console.log(
+        `[causelist-scheduler] ${result.bench}: synced ${result.count} entries for ${result.causelistDate}`,
+      );
+    }
   }
 }
 

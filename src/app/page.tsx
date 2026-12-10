@@ -1,5 +1,11 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { CaseBenchSelect } from "@/components/case-bench-select";
+import { DeleteCaseButton } from "@/components/delete-case-button";
+import { StatusPill } from "@/components/status-pill";
+import { EmptyState, PageHeader } from "@/components/ui";
+import { parseCgatCaseNo } from "@/lib/adapters/cgat-cases";
+import { todayIso } from "@/lib/date";
 import { CaseForm } from "@/components/case-form";
 import { RefreshCgatButton } from "@/components/refresh-cgat-button";
 import { CaseCalendar } from "@/components/case-calendar";
@@ -9,7 +15,6 @@ import { FetchAllOrdersButton } from "@/components/fetch-all-orders-button";
 import { NextHearingEditor } from "@/components/next-hearing-editor";
 import { CaseFiles } from "@/components/case-files";
 import { LiveCasesProvider } from "@/components/live-cases";
-import { deleteCase } from "@/app/actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { CaseFileRow } from "@/lib/case-files";
 import type { Case, CaseOrderRow } from "@/lib/types";
@@ -51,12 +56,48 @@ async function loadCaseFiles(): Promise<{
   if (!admin) return { enabled: false, byCase: {} };
   const { data } = await admin
     .from("case_files")
-    .select("id, case_id, file_name, size_bytes, created_at")
-    .order("created_at", { ascending: false })
+    .select("id, case_id, file_name, size_bytes, uploaded_at")
+    .order("uploaded_at", { ascending: false })
     .returns<CaseFileRow[]>();
   const byCase: Record<string, CaseFileRow[]> = {};
   for (const f of data ?? []) (byCase[f.case_id] ??= []).push(f);
   return { enabled: true, byCase };
+}
+
+// Whether "Refresh from CGAT" can work: the case was imported (linked) or
+// its number is in a CAT format the refresh can read.
+function canRefreshFromCgat(c: Case) {
+  return Boolean(
+    (c.cgat_case_type_id && c.cgat_case_no && c.cgat_case_year) ||
+      (c.case_number && parseCgatCaseNo(c.case_number)),
+  );
+}
+
+function addDaysIso(iso: string, days: number) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function formatShortDate(iso: string) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
+  return (
+    <div className="card flex flex-col gap-0.5 px-4 py-3">
+      <span className="eyebrow">{label}</span>
+      <span className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+        {value}
+      </span>
+      {hint && <span className="text-xs text-muted">{hint}</span>}
+    </div>
+  );
 }
 
 export default async function Home({
@@ -86,143 +127,133 @@ export default async function Home({
     list.sort(sortOrdersNewestFirst);
   }
 
-  const calendarCases = (cases ?? []).map((c) => ({
+  const allCases = cases ?? [];
+  const calendarCases = allCases.map((c) => ({
     id: c.id,
     title: c.title,
     case_number: c.case_number,
     court: c.court,
     status: c.status,
     next_hearing_date: c.next_hearing_date,
+    bench: c.bench ?? null,
   }));
 
   const visibleCases = selectedDate
-    ? (cases ?? []).filter((c) => c.next_hearing_date === selectedDate)
-    : (cases ?? []);
+    ? allCases.filter((c) => c.next_hearing_date === selectedDate)
+    : allCases;
+
+  const today = todayIso();
+  const weekEnd = addDaysIso(today, 7);
+  const hearingsToday = allCases.filter((c) => c.next_hearing_date === today).length;
+  const hearingsThisWeek = allCases.filter(
+    (c) => c.next_hearing_date && c.next_hearing_date >= today && c.next_hearing_date < weekEnd,
+  ).length;
 
   return (
     <LiveCasesProvider cases={calendarCases} selectedDate={selectedDate ?? null}>
-    <div className="relative flex flex-1 flex-col overflow-hidden bg-background font-sans animate-fade-in">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-b from-accent-bg via-accent-bg/60 to-transparent lg:hidden"
-      />
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-5 py-8 sm:px-6 lg:gap-8 lg:py-12">
-        <div className="flex flex-wrap items-center justify-between gap-3 lg:flex-nowrap">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Court Case Tracker
-          </h1>
-          <div className="flex flex-wrap gap-3 lg:gap-4">
-            <Link
-              href="/cause-list"
-              className="text-sm font-medium text-accent hover:underline"
-            >
-              Cause List Watcher →
-            </Link>
-            <Link
-              href="/cgat-import"
-              className="text-sm font-medium text-accent hover:underline"
-            >
-              Import from CGAT Srinagar →
-            </Link>
-          </div>
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 animate-fade-in sm:px-6 lg:py-10">
+        <PageHeader
+          title="Your cases"
+          subtitle="Hearings, latest CAT orders and your own case files in one place."
+          actions={<FetchAllOrdersButton />}
+        />
+
+        <div className="grid grid-cols-3 gap-3">
+          <Stat label="Tracked" value={allCases.length} />
+          <Stat label="Today" value={hearingsToday} hint="hearings" />
+          <Stat label="Next 7 days" value={hearingsThisWeek} hint="hearings" />
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_260px] lg:items-start lg:gap-8">
-          <aside className="lg:sticky lg:top-8 lg:col-start-2 lg:row-start-1 lg:row-span-2">
-            {/* Mobile: full-size hero calendar */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-accent-border bg-gradient-to-br from-surface to-accent-bg p-4 shadow-sm shadow-accent-border/80 lg:hidden dark:shadow-none">
-              <h2 className="text-sm font-semibold tracking-wide text-accent-strong uppercase">
-                Your Calendar
-              </h2>
-              <CaseCalendar compact={false} />
-            </div>
-            {/* Desktop: original compact sidebar calendar, unchanged */}
-            <div className="hidden lg:flex lg:flex-col lg:gap-3">
-              <h2 className="text-sm font-medium text-foreground">
-                Calendar
-              </h2>
-              <CaseCalendar />
-            </div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+          {/* Calendar: first on phones, sticky sidebar on desktop. */}
+          <aside className="lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <section className="card card-pad flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h2 className="section-title">Hearing calendar</h2>
+                <span className="eyebrow">IST</span>
+              </div>
+              <div className="lg:hidden">
+                <CaseCalendar compact={false} />
+              </div>
+              <div className="hidden lg:block">
+                <CaseCalendar />
+              </div>
+            </section>
           </aside>
 
-          <section className="flex flex-col gap-3 lg:col-start-1 lg:row-start-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-medium text-foreground">
-                {selectedDate ? `Cases on ${selectedDate}` : "Cases"}
+          <section className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-start-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="section-title">
+                {selectedDate
+                  ? `Hearings on ${formatShortDate(selectedDate)}`
+                  : `All cases (${allCases.length})`}
               </h2>
-              <div className="flex flex-wrap items-center gap-3">
-                <FetchAllOrdersButton />
-                {selectedDate && (
-                  <Link
-                    href="/"
-                    className="text-sm font-medium text-accent hover:underline"
-                  >
-                    Clear filter ×
-                  </Link>
-                )}
-              </div>
+              {selectedDate && (
+                <Link href="/" scroll={false} className="btn btn-sm btn-soft">
+                  Show all cases ×
+                </Link>
+              )}
             </div>
 
             {error && (
-              <p className="text-sm text-red-600" role="alert">
+              <p className="text-error text-sm" role="alert">
                 Failed to load cases: {error.message}
               </p>
             )}
 
-            {!error && (!cases || cases.length === 0) && (
-              <p className="text-sm text-muted">
-                No cases yet. Add one below.
-              </p>
+            {!error && allCases.length === 0 && (
+              <EmptyState title="No cases yet">
+                Add one below, or import your matters from the CAT Srinagar or
+                Jammu bench on the Import page.
+              </EmptyState>
             )}
 
-            {!error && cases && cases.length > 0 && selectedDate && visibleCases.length === 0 && (
-              <p className="text-sm text-muted">
-                No cases have a hearing on this date.
-              </p>
+            {!error && allCases.length > 0 && visibleCases.length === 0 && (
+              <EmptyState icon="calendar" title="No hearings on this date">
+                Pick another date on the calendar, or show all cases.
+              </EmptyState>
             )}
 
             {!error && visibleCases.length > 0 && (
               <>
-                {/* Desktop: original table, unchanged */}
-                <div className="hidden overflow-x-auto rounded-lg border border-border lg:block">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-surface-hover">
+                <div className="card hidden overflow-x-auto lg:block">
+                  <table className="data-table">
+                    <thead>
                       <tr>
-                        <th className="px-3 py-2 font-medium">Title</th>
-                        <th className="px-3 py-2 font-medium">Case #</th>
-                        <th className="px-3 py-2 font-medium">Court</th>
-                        <th className="px-3 py-2 font-medium">Status</th>
-                        <th className="px-3 py-2 font-medium">Next hearing</th>
-                        <th className="px-3 py-2 font-medium">Orders</th>
-                        <th className="px-3 py-2 font-medium">Case Files</th>
-                        <th className="px-3 py-2 font-medium">
+                        <th>Case</th>
+                        <th>Next hearing</th>
+                        <th>Orders</th>
+                        <th>Case Files</th>
+                        <th>
                           <span className="sr-only">Actions</span>
                         </th>
                       </tr>
                     </thead>
                     <tbody>
                       {visibleCases.map((c) => (
-                        <tr
-                          key={c.id}
-                          className="border-t border-border"
-                        >
-                          <td className="px-3 py-2">{c.title}</td>
-                          <td className="px-3 py-2">{c.case_number ?? "—"}</td>
-                          <td className="px-3 py-2">{c.court ?? "—"}</td>
-                          <td className="px-3 py-2 capitalize">{c.status}</td>
-                          <td className="px-3 py-2">
-                            <NextHearingEditor
-                              caseId={c.id}
-                              value={c.next_hearing_date}
-                            />
+                        <tr key={c.id}>
+                          <td className="min-w-48 max-w-64">
+                            <div className="flex flex-col gap-1">
+                              <span className="font-medium text-foreground">{c.title}</span>
+                              <span>
+                                <StatusPill status={c.status} />
+                              </span>
+                              <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                                <span className="font-mono text-[12px]">{c.case_number ?? "No case #"}</span>
+                                <CaseBenchSelect caseId={c.id} bench={c.bench ?? null} />
+                              </span>
+                              {c.court && !/^CAT (Srinagar|Jammu)$/.test(c.court) && (
+                                <span className="text-xs text-muted">{c.court}</span>
+                              )}
+                            </div>
                           </td>
-                          <td className="min-w-40 px-3 py-2 align-top">
-                            <CaseOrders
-                              caseId={c.id}
-                              orders={ordersByCase[c.id] ?? []}
-                            />
+                          <td className="whitespace-nowrap">
+                            <NextHearingEditor caseId={c.id} value={c.next_hearing_date} />
                           </td>
-                          <td className="px-3 py-2 align-top">
+                          <td className="min-w-40">
+                            <CaseOrders caseId={c.id} orders={ordersByCase[c.id] ?? []} />
+                          </td>
+                          <td>
                             <CaseFiles
                               caseId={c.id}
                               caseTitle={c.title}
@@ -230,21 +261,10 @@ export default async function Home({
                               enabled={caseFiles.enabled}
                             />
                           </td>
-                          <td className="px-3 py-2">
-                            <div className="flex flex-col items-end gap-2">
-                              {c.cgat_case_type_id &&
-                                c.cgat_case_no &&
-                                c.cgat_case_year && (
-                                  <RefreshCgatButton caseId={c.id} />
-                                )}
-                              <form action={deleteCase.bind(null, c.id)}>
-                                <button
-                                  type="submit"
-                                  className="text-xs text-red-600 hover:underline"
-                                >
-                                  Delete
-                                </button>
-                              </form>
+                          <td>
+                            <div className="flex flex-col items-end gap-1">
+                              {canRefreshFromCgat(c) && <RefreshCgatButton caseId={c.id} />}
+                              <DeleteCaseButton caseId={c.id} />
                             </div>
                           </td>
                         </tr>
@@ -253,26 +273,32 @@ export default async function Home({
                   </table>
                 </div>
 
-                {/* Mobile: interactive card list + search bar (search appears after the list) */}
                 <MobileCaseBrowser
                   cases={visibleCases}
                   ordersByCase={ordersByCase}
                   filesByCase={caseFiles.byCase}
                   filesEnabled={caseFiles.enabled}
+                  refreshable={visibleCases.filter(canRefreshFromCgat).map((c) => c.id)}
                 />
               </>
             )}
           </section>
 
-          <section className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
-            <h2 className="text-lg font-medium text-foreground">
-              Add a Case
-            </h2>
+          <section className="card card-pad flex flex-col gap-4 lg:col-start-1 lg:row-start-2">
+            <div>
+              <h2 className="section-title">Add a case</h2>
+              <p className="mt-0.5 text-xs text-muted">
+                For CAT matters, importing is quicker: it fills everything in
+                and links the case for refreshes.{" "}
+                <Link href="/cgat-import" className="link">
+                  Import from CGAT →
+                </Link>
+              </p>
+            </div>
             <CaseForm />
           </section>
         </div>
       </main>
-    </div>
     </LiveCasesProvider>
   );
 }

@@ -1,69 +1,55 @@
 "use client";
 
 import { useState } from "react";
+import type { CgatPartySearchResult } from "@/lib/adapters/cgat-cases";
+import type { BenchFilter } from "@/lib/benches";
+import { EmptyState } from "@/components/ui";
 import { CgatResultsTable, type NormalizedCgatResult } from "./results-table";
-import type { CgatPartySearchResult } from "@/lib/adapters/cgat-srinagar";
+import { searchBenches } from "./search-benches";
 
-export function PartySearchTab() {
+export function PartySearchTab({ bench }: { bench: BenchFilter }) {
   const [partyType, setPartyType] = useState<"1" | "2" | "3">("3");
   const [partyName, setPartyName] = useState("");
-  const [results, setResults] = useState<NormalizedCgatResult[]>([]);
+  const [results, setResults] = useState<NormalizedCgatResult[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     if (!partyName.trim()) return;
     setSearching(true);
-    setSearchError(null);
-    try {
-      const res = await fetch(
-        `/api/cgat/srinagar/party-search?partyType=${partyType}&partyName=${encodeURIComponent(partyName)}`,
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        setSearchError(data.error ?? "Search failed.");
-        setResults([]);
-        return;
-      }
-      setResults(
-        (data as CgatPartySearchResult[]).map((r) => ({
-          caseno: r.caseno,
-          diaryno: r.diaryno,
-          applicant: r.applicant,
-          respondent: r.respondent,
-          dateoffiling: r.dateoffiling,
-          status: r.stage ?? null,
-        })),
-      );
-    } catch {
-      setSearchError("Search failed.");
-      setResults([]);
-    } finally {
-      setSearching(false);
-    }
+    const { results, errors } = await searchBenches<CgatPartySearchResult>(bench, "party-search", {
+      partyType,
+      partyName: partyName.trim(),
+    });
+    setResults(
+      results.map((r) => ({
+        bench: r.bench,
+        caseno: r.caseno,
+        diaryno: r.diaryno,
+        applicant: r.applicant,
+        respondent: r.respondent,
+        dateoffiling: r.dateoffiling,
+        status: r.stage ?? null,
+      })),
+    );
+    setErrors(errors);
+    setSearching(false);
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <form
         onSubmit={handleSearch}
-        className="grid w-full grid-cols-1 gap-3 rounded-lg border border-border p-4 sm:grid-cols-[auto_1fr_auto] sm:items-end"
+        className="card card-pad grid grid-cols-1 gap-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-end"
       >
         <div>
-          <label
-            htmlFor="partyType"
-            className="mb-1 block text-sm font-medium"
-          >
-            Party
-          </label>
+          <label htmlFor="partyType" className="label">Party</label>
           <select
             id="partyType"
             value={partyType}
-            onChange={(e) =>
-              setPartyType(e.target.value as "1" | "2" | "3")
-            }
-            className="w-full rounded border border-border bg-transparent px-3 py-2 text-sm"
+            onChange={(e) => setPartyType(e.target.value as "1" | "2" | "3")}
+            className="input"
           >
             <option value="1">Applicant</option>
             <option value="2">Respondent</option>
@@ -71,37 +57,30 @@ export function PartySearchTab() {
           </select>
         </div>
         <div>
-          <label
-            htmlFor="partyName"
-            className="mb-1 block text-sm font-medium"
-          >
-            Party / title name
-          </label>
+          <label htmlFor="partyName" className="label">Party / title name</label>
           <input
             id="partyName"
             value={partyName}
             onChange={(e) => setPartyName(e.target.value)}
             required
-            className="w-full rounded border border-border bg-transparent px-3 py-2 text-sm"
+            className="input"
             placeholder="e.g. Farooq Ahmad"
           />
         </div>
-        <button
-          type="submit"
-          disabled={searching}
-          className="rounded-full bg-foreground px-5 py-2 text-sm font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-50 dark:hover:bg-[#ccc]"
-        >
+        <button type="submit" disabled={searching} className="btn btn-primary min-h-11">
           {searching ? "Searching…" : "Search"}
         </button>
       </form>
 
-      {searchError && (
-        <p className="text-sm text-red-600" role="alert">
-          {searchError}
+      {errors.map((err) => (
+        <p key={err} className="text-error text-sm" role="alert">
+          {err}
         </p>
+      ))}
+      {results && results.length === 0 && errors.length === 0 && (
+        <EmptyState icon="search" title="No cases found for that name" />
       )}
-
-      <CgatResultsTable results={results} />
+      {results && <CgatResultsTable results={results} />}
     </div>
   );
 }

@@ -7,35 +7,35 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #eef3fb;
-  --foreground: #172033;
+  --background: #f2f6fc;
+  --foreground: #0f1b2d;
   --surface: #ffffff;
-  --surface-hover: #e4ecf8;
-  --border: #d3dfef;
-  --muted: #55647d;
-  --muted-2: #8493ac;
-  --chip: #e4ecf8;
-  --accent: #2563eb;
-  --accent-bg: #e3edfe;
-  --accent-border: #bdd4fb;
-  --accent-strong: #1d4ed8;
+  --surface-hover: #edf2fa;
+  --border: #dde5f0;
+  --muted: #4f5d75;
+  --muted-2: #6f7d95;
+  --chip: #e9eff8;
+  --accent: #2f5bea;
+  --accent-bg: #e9efff;
+  --accent-border: #c7d5fb;
+  --accent-strong: #1f42b8;
 }
 
 /* Arctic Blue (default) is the :root fallback above so there's a sensible
    look even before the theme-provider script runs. */
 :root[data-theme="arctic-blue"] {
-  --background: #eef3fb;
-  --foreground: #172033;
+  --background: #f2f6fc;
+  --foreground: #0f1b2d;
   --surface: #ffffff;
-  --surface-hover: #e4ecf8;
-  --border: #d3dfef;
-  --muted: #55647d;
-  --muted-2: #8493ac;
-  --chip: #e4ecf8;
-  --accent: #2563eb;
-  --accent-bg: #e3edfe;
-  --accent-border: #bdd4fb;
-  --accent-strong: #1d4ed8;
+  --surface-hover: #edf2fa;
+  --border: #dde5f0;
+  --muted: #4f5d75;
+  --muted-2: #6f7d95;
+  --chip: #e9eff8;
+  --accent: #2f5bea;
+  --accent-bg: #e9efff;
+  --accent-border: #c7d5fb;
+  --accent-strong: #1f42b8;
 }
 
 :root[data-theme="midnight-ink"] {
@@ -143,7 +143,33 @@
   --accent-strong: #97395c;
 }
 
+/* Solid button colour + its text colour, and card shadows. Light themes use
+   the darker accent so white button text keeps 4.5:1+ contrast; dark themes
+   use the bright accent with dark text. */
+:root,
+:root[data-theme="arctic-blue"] { --primary: #2f5bea; --primary-fg: #ffffff; }
+:root[data-theme="midnight-ink"] { --primary: #7c9dfc; --primary-fg: #0b0e1a; }
+:root[data-theme="espresso"] { --primary: #e0a458; --primary-fg: #1a1310; }
+:root[data-theme="sage-meadow"] { --primary: #2f6244; --primary-fg: #ffffff; }
+:root[data-theme="lavender-mist"] { --primary: #5b3fc0; --primary-fg: #ffffff; }
+:root[data-theme="seafoam"] { --primary: #0b7d73; --primary-fg: #ffffff; }
+:root[data-theme="slate-frost"] { --primary: #324a63; --primary-fg: #ffffff; }
+:root[data-theme="rose-quartz"] { --primary: #97395c; --primary-fg: #ffffff; }
+
+:root {
+  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.04), 0 6px 20px -8px rgb(15 27 45 / 0.12);
+  --shadow-raised: 0 2px 4px rgb(15 27 45 / 0.06), 0 16px 40px -12px rgb(15 27 45 / 0.22);
+}
+:root.dark {
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -10px rgb(0 0 0 / 0.6);
+  --shadow-raised: 0 2px 6px rgb(0 0 0 / 0.4), 0 20px 48px -12px rgb(0 0 0 / 0.7);
+}
+
 @theme inline {
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -163,7 +189,8 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
@@ -189,5 +216,118 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in {
     animation: none;
+  }
+}
+
+/* ---- Shared components ------------------------------------------------
+   One set of building blocks for every page, so cards, buttons, inputs and
+   badges look and behave the same everywhere and follow the chosen theme.
+   Tailwind v4 only applies hover: styles on devices that can hover, so
+   none of these "stick" after a tap on a phone. */
+@layer components {
+  .card {
+    @apply rounded-2xl border border-border bg-surface shadow-card;
+  }
+  .card-pad {
+    @apply p-4 sm:p-5;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold tracking-wider text-muted uppercase;
+  }
+  .section-title {
+    @apply text-base font-semibold tracking-tight text-foreground;
+  }
+
+  .btn {
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-[background-color,color,box-shadow,transform,filter] duration-150 select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn:focus-visible,
+  .input:focus-visible,
+  .link:focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+  .btn-sm {
+    @apply min-h-8 px-3 py-1.5 text-xs;
+  }
+  .btn-primary {
+    @apply bg-primary text-primary-fg shadow-sm hover:shadow-md hover:brightness-110;
+  }
+  .btn-secondary {
+    @apply border border-border bg-surface text-foreground shadow-sm hover:border-accent-border hover:bg-surface-hover;
+  }
+  .btn-soft {
+    @apply bg-accent-bg text-accent-strong hover:bg-accent-border/70;
+  }
+  .btn-ghost {
+    @apply text-accent-strong hover:bg-accent-bg;
+  }
+  .btn-danger {
+    @apply text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/50;
+  }
+  .btn-danger-solid {
+    @apply bg-red-600 text-white shadow-sm hover:bg-red-700;
+  }
+
+  .link {
+    @apply rounded-sm font-medium text-accent-strong underline-offset-2 hover:underline;
+  }
+
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-foreground;
+  }
+  .input {
+    @apply w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-base text-foreground shadow-sm transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-muted-2 focus:border-accent focus:ring-4 focus:ring-accent-bg sm:text-sm;
+  }
+
+  .badge {
+    @apply inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium whitespace-nowrap ring-1 ring-inset;
+  }
+  .badge-neutral {
+    @apply bg-chip text-muted ring-border;
+  }
+  .badge-accent {
+    @apply bg-accent-bg text-accent-strong ring-accent-border;
+  }
+  .badge-success {
+    @apply bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/60;
+  }
+  .badge-warning {
+    @apply bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800/60;
+  }
+  .badge-danger {
+    @apply bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-800/60;
+  }
+  .badge-srinagar {
+    @apply bg-sky-50 text-sky-800 ring-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:ring-sky-800/60;
+  }
+  .badge-jammu {
+    @apply bg-violet-50 text-violet-800 ring-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:ring-violet-800/60;
+  }
+
+  .text-error {
+    @apply text-red-700 dark:text-red-300;
+  }
+  .text-success {
+    @apply text-emerald-700 dark:text-emerald-300;
+  }
+
+  .skeleton {
+    @apply animate-pulse rounded-xl bg-surface-hover;
+  }
+
+  .data-table {
+    @apply w-full text-left text-sm;
+  }
+  .data-table thead th {
+    @apply border-b border-border bg-surface-hover/60 px-3 py-2.5 text-[11px] font-semibold tracking-wider text-muted uppercase;
+  }
+  .data-table tbody td {
+    @apply border-b border-border px-3 py-3 align-top;
+  }
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .data-table tbody tr {
+    @apply transition-colors hover:bg-surface-hover/50;
   }
 }

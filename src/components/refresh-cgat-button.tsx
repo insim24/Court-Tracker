@@ -12,9 +12,9 @@ function SubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="text-xs text-accent hover:underline disabled:opacity-50"
+      className="btn btn-sm btn-soft"
     >
-      {pending ? "Refreshing…" : "Refresh from CGAT"}
+      {pending ? "Syncing…" : "Sync from CGAT"}
     </button>
   );
 }
@@ -27,12 +27,12 @@ export function RefreshCgatButton({ caseId }: { caseId: string }) {
       <input type="hidden" name="caseId" value={caseId} />
       <SubmitButton />
       {state.error && (
-        <span className="text-xs text-red-600" role="alert">
+        <span className="text-error max-w-56 text-right text-xs" role="alert">
           {state.error}
         </span>
       )}
       {state.message && (
-        <span className="text-xs text-green-600">{state.message}</span>
+        <span className="text-success max-w-56 text-right text-xs">{state.message}</span>
       )}
     </form>
   );

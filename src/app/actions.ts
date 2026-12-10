@@ -8,9 +8,16 @@ import {
   parseCgatCaseNo,
   CASE_TYPES,
   type CaseTypeId,
-} from "@/lib/adapters/cgat-srinagar";
+} from "@/lib/adapters/cgat-cases";
 import { fetchAllOrders } from "@/lib/adapters/cgat-orders";
-import { syncLatestCauselist } from "@/lib/causelist-sync";
+import { syncLatestCauselists } from "@/lib/causelist-sync";
+import {
+  benchesFor,
+  caseBench,
+  isBench,
+  parseBenchFilter,
+  type Bench,
+} from "@/lib/benches";
 
 export type AddCaseState = {
   error: string | null;
@@ -31,11 +38,15 @@ export async function addCase(
     return { error: "Title is required.", success: false };
   }
 
+  const benchValue = asNullable(formData.get("bench"));
+  const bench = isBench(benchValue) ? benchValue : null;
+
   const supabase = await createClient();
   const { error } = await supabase.from("cases").insert({
     title,
+    ...(bench ? { bench } : {}),
     case_number: asNullable(formData.get("case_number")),
-    court: asNullable(formData.get("court")),
+    court: asNullable(formData.get("court")) ?? (bench ? `CAT ${bench}` : null),
     case_type: asNullable(formData.get("case_type")),
     status: asNullable(formData.get("status")) ?? "open",
     filed_date: asNullable(formData.get("filed_date")),
@@ -122,7 +133,7 @@ export async function refreshCaseFromCgat(
   const supabase = await createClient();
   const { data: existing, error: fetchError } = await supabase
     .from("cases")
-    .select("cgat_case_type_id, cgat_case_no, cgat_case_year")
+    .select("*")
     .eq("id", caseId)
     .single();
 
@@ -130,20 +141,25 @@ export async function refreshCaseFromCgat(
     return { error: "Case not found.", message: null };
   }
 
-  const { cgat_case_type_id, cgat_case_no, cgat_case_year } = existing;
-  if (!cgat_case_type_id || !cgat_case_no || !cgat_case_year) {
+  // Linked on import; otherwise fall back to reading the case number, so
+  // manually added CAT cases (e.g. "O.A./130/2025") can refresh too.
+  const parsedNumber = existing.case_number
+    ? parseCgatCaseNo(existing.case_number)
+    : null;
+  const caseTypeId = (existing.cgat_case_type_id ??
+    parsedNumber?.caseTypeId) as CaseTypeId | undefined;
+  const caseNo = existing.cgat_case_no ?? parsedNumber?.caseNo;
+  const caseYear = existing.cgat_case_year ?? parsedNumber?.caseYear;
+  const bench = caseBench(existing.bench);
+  if (!caseTypeId || !caseNo || !caseYear) {
     return {
-      error: "This case isn't linked to a CGAT Srinagar case.",
+      error: "This case's number isn't in a CAT format (e.g. O.A./130/2025).",
       message: null,
     };
   }
 
   try {
-    const result = await refreshCase({
-      caseTypeId: cgat_case_type_id as CaseTypeId,
-      caseNo: cgat_case_no,
-      caseYear: cgat_case_year,
-    });
+    const result = await refreshCase({ bench, caseTypeId, caseNo, caseYear });
 
     // CGAT often has no next date for a pending matter (not yet listed).
     // Don't let that wipe a date the user set by hand; only clear it once
@@ -159,6 +175,9 @@ export async function refreshCaseFromCgat(
         ...(keepExistingDate
           ? {}
           : { next_hearing_date: result.nextHearingDate }),
+        cgat_case_type_id: caseTypeId,
+        cgat_case_no: caseNo,
+        cgat_case_year: caseYear,
         cgat_last_synced_at: new Date().toISOString(),
       })
       .eq("id", caseId);
@@ -183,6 +202,7 @@ export async function refreshCaseFromCgat(
 }
 
 export type ImportableCgatCase = {
+  bench: Bench;
   // null when the matter only has a diary number and was never formally
   // assigned a case number (e.g. rejected before registration).
   caseno: string | null;
@@ -216,23 +236,28 @@ export async function importCgatCases(
 
   const { data: existingRows } = await supabase
     .from("cases")
-    .select("case_number")
+    .select("*")
     .in(
       "case_number",
       withCaseNumber.map((r) => r.caseNumber),
     );
-  const existingCaseNumbers = new Set(
-    (existingRows ?? []).map((r) => r.case_number),
+  // The same case number can exist at both benches, so "already tracked"
+  // means same number AND same bench.
+  const existingKeys = new Set(
+    (existingRows ?? []).map(
+      (r) => `${caseBench(r.bench)}|${r.case_number}`,
+    ),
   );
 
   const toInsert = withCaseNumber
-    .filter((r) => !existingCaseNumbers.has(r.caseNumber))
+    .filter((r) => !existingKeys.has(`${r.bench}|${r.caseNumber}`))
     .map((r) => {
       const parsed = r.caseno ? parseCgatCaseNo(r.caseno) : null;
       return {
         title: `${r.applicant} vs ${r.respondent}`,
         case_number: r.caseNumber,
-        court: "CAT Srinagar",
+        bench: r.bench,
+        court: `CAT ${r.bench}`,
         case_type: parsed ? CASE_TYPES[parsed.caseTypeId] : null,
         status: (r.status ?? "open").toLowerCase(),
         cgat_case_type_id: parsed?.caseTypeId ?? null,
@@ -262,18 +287,33 @@ export type FetchCauselistState = {
 
 export async function fetchLatestCauselist(
   _prevState: FetchCauselistState,
+  formData: FormData,
 ): Promise<FetchCauselistState> {
+  const filter = parseBenchFilter(
+    typeof formData.get("bench") === "string" ? (formData.get("bench") as string) : null,
+  );
   const supabase = await createClient();
-  const result = await syncLatestCauselist(supabase);
+  const results = await syncLatestCauselists(benchesFor(filter), supabase);
 
-  if (result.error !== null) {
-    return { error: result.error, message: null };
-  }
+  const ok = results.filter((r) => r.error === null);
+  const failed = results.filter((r) => r.error !== null);
+  if (ok.length > 0) revalidatePath("/cause-list");
 
-  revalidatePath("/cause-list");
   return {
-    error: null,
-    message: `Fetched ${result.count} entries for ${result.causelistDate}.`,
+    error:
+      failed.length > 0
+        ? failed.map((r) => `${r.bench}: ${r.error}`).join(" ")
+        : null,
+    message:
+      ok.length > 0
+        ? ok
+            .map((r) =>
+              r.error === null
+                ? `${r.bench}: ${r.count} entries for ${r.causelistDate}.`
+                : "",
+            )
+            .join(" ")
+        : null,
   };
 }
 
@@ -290,12 +330,51 @@ export async function addWatchedAdvocate(
     return { error: "Name is required." };
   }
 
+  const benches = formData.getAll("benches").filter(isBench);
+  if (benches.length === 0) {
+    return { error: "Pick at least one bench." };
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase.from("watched_advocates").insert({ name });
+  const { error } = await supabase
+    .from("watched_advocates")
+    .insert({ name, benches });
   if (error) {
     return { error: error.message };
   }
 
+  revalidatePath("/cause-list");
+  return { error: null };
+}
+
+export async function setWatchedAdvocateBenches(
+  id: string,
+  benches: string[],
+): Promise<{ error: string | null }> {
+  const valid = [...new Set(benches.filter(isBench))];
+  if (valid.length === 0) return { error: "Pick at least one bench." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("watched_advocates")
+    .update({ benches: valid })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/cause-list");
+  return { error: null };
+}
+
+export async function setCaseBench(
+  caseId: string,
+  bench: string,
+): Promise<{ error: string | null }> {
+  if (!isBench(bench)) return { error: "Unknown bench." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("cases")
+    .update({ bench, court: `CAT ${bench}` })
+    .eq("id", caseId);
+  if (error) return { error: error.message };
+  revalidatePath("/");
   revalidatePath("/cause-list");
   return { error: null };
 }
@@ -371,7 +450,7 @@ export async function fetchCaseOrders(
   const supabase = await createClient();
   const { data: existing, error: fetchError } = await supabase
     .from("cases")
-    .select("case_number")
+    .select("*")
     .eq("id", caseId)
     .single();
 
@@ -391,7 +470,10 @@ export async function fetchCaseOrders(
   }
 
   try {
-    const orders = await fetchAllOrders(parsed);
+    const orders = await fetchAllOrders({
+      ...parsed,
+      bench: caseBench(existing.bench),
+    });
 
     if (orders.length === 0) {
       return { error: null, message: "No orders published for this case yet." };
@@ -448,7 +530,7 @@ export async function fetchAllCaseOrders(
   const supabase = await createClient();
   const { data: cases, error: fetchError } = await supabase
     .from("cases")
-    .select("id, case_number");
+    .select("*");
 
   if (fetchError) {
     return { error: fetchError.message, message: null };
@@ -460,10 +542,15 @@ export async function fetchAllCaseOrders(
   const targets = cases
     .map((c) => ({
       id: c.id as string,
+      bench: caseBench(c.bench),
       parsed: c.case_number ? parseCgatCaseNo(c.case_number) : null,
     }))
     .filter(
-      (c): c is { id: string; parsed: NonNullable<typeof c.parsed> } =>
+      (c): c is {
+        id: string;
+        bench: Bench;
+        parsed: NonNullable<typeof c.parsed>;
+      } =>
         c.parsed !== null,
     );
   const skipped = cases.length - targets.length;
@@ -486,9 +573,9 @@ export async function fetchAllCaseOrders(
   for (let i = 0; i < targets.length; i += ORDER_FETCH_CONCURRENCY) {
     const batch = targets.slice(i, i + ORDER_FETCH_CONCURRENCY);
     const results = await Promise.allSettled(
-      batch.map(async ({ id, parsed }) => ({
+      batch.map(async ({ id, bench, parsed }) => ({
         id,
-        orders: await fetchAllOrders(parsed),
+        orders: await fetchAllOrders({ ...parsed, bench }),
       })),
     );
 

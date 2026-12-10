@@ -142,7 +142,7 @@ export function PushSubscribeButton() {
 
   if (status === "denied") {
     return (
-      <p className="text-xs text-red-600">
+      <p className="text-error text-xs">
         Notifications are blocked for this site. Enable them in your
         browser/phone settings to get hearing alerts.
       </p>
@@ -155,16 +155,16 @@ export function PushSubscribeButton() {
         type="button"
         onClick={status === "subscribed" ? handleUnsubscribe : handleSubscribe}
         disabled={busy}
-        className="rounded-full border border-border px-4 py-1.5 text-xs font-medium transition-colors hover:bg-surface-hover disabled:opacity-50"
+        className={`btn ${status === "subscribed" ? "btn-secondary" : "btn-soft"}`}
       >
         {busy
           ? "Working…"
           : status === "subscribed"
-            ? "Disable hearing alerts"
+            ? "Alerts on · turn off"
             : "Enable hearing alerts"}
       </button>
       {error && (
-        <span className="text-xs text-red-600" role="alert">
+        <span className="text-error text-xs" role="alert">
           {error}
         </span>
       )}

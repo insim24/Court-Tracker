@@ -10,6 +10,7 @@ import {
   renameCaseFile,
 } from "@/app/case-files-actions";
 import { MAX_CASE_FILE_BYTES, type CaseFileRow } from "@/lib/case-files";
+import { EmptyState } from "@/components/ui";
 
 const BUCKET = "case-files";
 
@@ -116,13 +117,13 @@ function FileItem({
             onChange={(e) => setName(e.target.value)}
             aria-label="File name"
             autoFocus
-            className="min-w-0 flex-1 rounded-lg border border-border bg-transparent px-3 py-2 text-base text-foreground sm:text-sm"
+            className="input min-w-0 flex-1"
           />
           <div className="flex gap-2">
             <button
               type="submit"
               disabled={pending}
-              className="rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
+              className="btn btn-primary"
             >
               {pending ? "Saving…" : "Save"}
             </button>
@@ -132,7 +133,7 @@ function FileItem({
                 setName(file.file_name);
                 setMode("idle");
               }}
-              className="px-2 text-sm text-muted"
+              className="btn btn-ghost"
             >
               Cancel
             </button>
@@ -140,14 +141,14 @@ function FileItem({
         </form>
       ) : (
         <div className="flex items-start gap-3">
-          <span aria-hidden className="mt-0.5 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">
+          <span aria-hidden className="mt-0.5 rounded-md bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200 ring-inset dark:bg-red-950/50 dark:text-red-300 dark:ring-red-800/60">
             PDF
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="break-words text-sm text-foreground">{file.file_name}</span>
-            <span className="text-[11px] text-zinc-500">
+            <span className="text-[11px] text-muted">
               {formatSize(file.size_bytes)} · added{" "}
-              {new Date(file.created_at).toLocaleDateString("en-GB")}
+              {new Date(file.uploaded_at).toLocaleDateString("en-GB")}
             </span>
           </div>
         </div>
@@ -158,21 +159,21 @@ function FileItem({
           <button
             type="button"
             onClick={() => onView(file)}
-            className="rounded-full bg-accent-bg px-3 py-1.5 text-xs font-medium text-accent-strong"
+            className="btn btn-sm btn-soft"
           >
             View
           </button>
           <button
             type="button"
             onClick={() => setMode("rename")}
-            className="rounded-full px-3 py-1.5 text-xs font-medium text-accent"
+            className="btn btn-sm btn-ghost"
           >
             Rename
           </button>
           <button
             type="button"
             onClick={() => setMode("confirm-delete")}
-            className="rounded-full px-3 py-1.5 text-xs font-medium text-red-600"
+            className="btn btn-sm btn-danger"
           >
             Delete
           </button>
@@ -186,14 +187,14 @@ function FileItem({
             type="button"
             onClick={confirmDelete}
             disabled={pending}
-            className="rounded-full bg-red-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
+            className="btn btn-sm btn-danger-solid"
           >
             {pending ? "Deleting…" : "Delete"}
           </button>
           <button
             type="button"
             onClick={() => setMode("idle")}
-            className="px-2 py-1.5"
+            className="btn btn-sm btn-ghost"
           >
             Keep
           </button>
@@ -201,7 +202,7 @@ function FileItem({
       )}
 
       {error && (
-        <span className="pl-10 text-xs text-red-600" role="alert">
+        <span className="text-error pl-10 text-xs" role="alert">
           {error}
         </span>
       )}
@@ -304,7 +305,7 @@ function CaseFilesDialog({
         if (e.target === dialogRef.current) dialogRef.current?.close();
       }}
       className={[
-        "m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl bg-background p-0 text-foreground shadow-xl backdrop:bg-black/50",
+        "m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-3xl border border-border bg-surface p-0 text-foreground shadow-raised backdrop:bg-black/50 backdrop:backdrop-blur-sm",
         "sm:m-auto sm:rounded-2xl",
         viewing ? "sm:h-[90dvh] sm:max-w-5xl" : "sm:max-w-lg",
       ].join(" ")}
@@ -324,14 +325,14 @@ function CaseFilesDialog({
                   href={viewing.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-full px-3 py-1.5 text-sm font-medium text-accent"
+                  className="btn btn-sm btn-ghost"
                 >
                   New tab
                 </a>
                 <button
                   type="button"
                   onClick={() => setViewing(null)}
-                  className="rounded-full px-3 py-1.5 text-sm font-medium text-accent"
+                  className="btn btn-sm btn-ghost"
                 >
                   ← Files
                 </button>
@@ -341,7 +342,7 @@ function CaseFilesDialog({
               type="button"
               onClick={() => dialogRef.current?.close()}
               aria-label="Close"
-              className="rounded-full px-3 py-1.5 text-lg leading-none text-muted"
+              className="btn btn-sm btn-ghost text-lg leading-none text-muted"
             >
               ×
             </button>
@@ -361,7 +362,7 @@ function CaseFilesDialog({
                 type="button"
                 disabled={busy !== null}
                 onClick={() => pdfInputRef.current?.click()}
-                className="rounded-xl bg-foreground px-3 py-3 text-sm font-medium text-background disabled:opacity-50"
+                className="btn btn-primary min-h-12 rounded-2xl"
               >
                 Upload PDFs
               </button>
@@ -369,7 +370,7 @@ function CaseFilesDialog({
                 type="button"
                 disabled={busy !== null}
                 onClick={() => cameraInputRef.current?.click()}
-                className="rounded-xl border border-accent-border bg-accent-bg px-3 py-3 text-sm font-medium text-accent-strong disabled:opacity-50"
+                className="btn btn-soft min-h-12 rounded-2xl"
               >
                 {scanPages.length > 0 ? "Scan next page" : "Scan with camera"}
               </button>
@@ -405,14 +406,14 @@ function CaseFilesDialog({
                   value={scanName}
                   onChange={(e) => setScanName(e.target.value)}
                   aria-label="Name for the scanned PDF"
-                  className="rounded-lg border border-border bg-transparent px-3 py-2 text-base text-foreground sm:text-sm"
+                  className="input"
                 />
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={saveScan}
                     disabled={busy !== null}
-                    className="flex-1 rounded-full bg-foreground px-3 py-2 text-sm font-medium text-background disabled:opacity-50"
+                    className="btn btn-primary flex-1"
                   >
                     Save as PDF
                   </button>
@@ -420,7 +421,7 @@ function CaseFilesDialog({
                     type="button"
                     onClick={() => setScanPages([])}
                     disabled={busy !== null}
-                    className="px-3 text-sm text-muted"
+                    className="btn btn-ghost"
                   >
                     Discard
                   </button>
@@ -434,7 +435,7 @@ function CaseFilesDialog({
               </p>
             )}
             {errors.map((err) => (
-              <p key={err} className="text-sm text-red-600" role="alert">
+              <p key={err} className="text-error text-sm" role="alert">
                 {err}
               </p>
             ))}
@@ -443,16 +444,17 @@ function CaseFilesDialog({
                 href={fallbackUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm font-medium text-accent underline"
+                className="link text-sm"
               >
                 Tap to open the file
               </a>
             )}
 
             {files.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted">
-                No files yet. PDFs only, up to 25 MB each.
-              </p>
+              <EmptyState title="No files yet" compact>
+                Upload PDFs or scan pages with your camera. PDFs only, up to
+                25 MB each.
+              </EmptyState>
             ) : (
               <ul className="flex flex-col divide-y divide-border">
                 {files.map((f) => (
@@ -484,7 +486,7 @@ export function CaseFiles({
   if (!enabled) {
     return (
       <span
-        className="text-xs text-zinc-500"
+        className="badge badge-neutral"
         title="Add SUPABASE_SERVICE_ROLE_KEY on the server to turn on Case Files."
       >
         Not set up
@@ -497,7 +499,7 @@ export function CaseFiles({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-full border border-accent-border bg-accent-bg px-3 py-1.5 text-xs font-medium text-accent-strong"
+        className="btn btn-sm btn-soft"
       >
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden>
           <path

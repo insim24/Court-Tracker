@@ -16,9 +16,12 @@ function SubmitButton() {
     <button
       type="submit"
       disabled={pending}
-      className="rounded-full border border-accent-border bg-accent-bg px-4 py-1.5 text-xs font-medium text-accent-strong transition-colors duration-200 hover:bg-accent-bg disabled:opacity-50"
+      className="btn btn-secondary"
     >
-      {pending ? "Fetching orders for all cases…" : "Fetch orders for all cases"}
+      <svg viewBox="0 0 16 16" className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+        <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />
+      </svg>
+      {pending ? "Checking CAT for orders…" : "Refresh all orders"}
     </button>
   );
 }
@@ -35,15 +38,15 @@ export function FetchAllOrdersButton() {
   }, [state.message]);
 
   return (
-    <form action={formAction} className="flex flex-col items-start gap-1">
+    <form action={formAction} className="flex flex-col items-start gap-1 sm:items-end">
       <SubmitButton />
       {state.error && (
-        <span className="text-xs text-red-600" role="alert">
+        <span className="text-error text-xs" role="alert">
           {state.error}
         </span>
       )}
       {state.message && (
-        <span className="text-xs text-green-600">{state.message}</span>
+        <span className="text-success text-xs">{state.message}</span>
       )}
     </form>
   );

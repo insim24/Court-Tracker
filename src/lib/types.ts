@@ -14,12 +14,15 @@ export type Case = {
   cgat_case_no: string | null;
   cgat_case_year: string | null;
   cgat_last_synced_at: string | null;
+  // "Srinagar" | "Jammu"; null for cases added before benches existed
+  // (treated as Srinagar, see caseBench()).
+  bench: string | null;
 };
 
 export type CauselistEntryRow = {
   id: string;
   causelist_date: string;
-  bench: string;
+  bench: string; // "Srinagar" | "Jammu"
   court_no: number | null;
   judge: string | null;
   hearing_time: string | null;
@@ -41,6 +44,9 @@ export type CauselistEntryRow = {
 export type WatchedAdvocate = {
   id: string;
   name: string;
+  // Benches this advocate is flagged on. Missing before migration 0007,
+  // which defaults existing advocates to Srinagar only.
+  benches?: string[] | null;
   created_at: string;
 };
 

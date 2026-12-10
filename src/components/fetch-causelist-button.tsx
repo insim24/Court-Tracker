@@ -7,23 +7,29 @@ import {
   fetchLatestCauselist,
   type FetchCauselistState,
 } from "@/app/actions";
+import type { BenchFilter } from "@/lib/benches";
 
 const initialState: FetchCauselistState = { error: null, message: null };
 
-function SubmitButton() {
+function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
       disabled={pending}
-      className="rounded-full bg-foreground px-5 py-2 text-sm font-medium text-background transition-colors hover:bg-[#383838] disabled:opacity-50 dark:hover:bg-[#ccc]"
+      className="btn btn-primary"
     >
-      {pending ? "Fetching…" : "Fetch latest causelist"}
+      <svg viewBox="0 0 16 16" className={`h-4 w-4 ${pending ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+        <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />
+      </svg>
+      {pending ? "Fetching…" : label}
     </button>
   );
 }
 
-export function FetchCauselistButton() {
+// Fetches the currently published cause list for the bench(es) selected on
+// the page ("Srinagar", "Jammu" or "Both").
+export function FetchCauselistButton({ bench }: { bench: BenchFilter }) {
   const router = useRouter();
   const [state, formAction] = useActionState(
     fetchLatestCauselist,
@@ -44,15 +50,18 @@ export function FetchCauselistButton() {
   }, [state.message]);
 
   return (
-    <form action={formAction} className="flex flex-col items-start gap-1">
-      <SubmitButton />
+    <form action={formAction} className="flex flex-col items-start gap-1 sm:items-end">
+      <input type="hidden" name="bench" value={bench} />
+      <SubmitButton
+        label={bench === "Both" ? "Fetch latest cause lists" : `Fetch ${bench} cause list`}
+      />
       {state.error && (
-        <span className="text-xs text-red-600" role="alert">
+        <span className="text-error max-w-80 text-xs sm:text-right" role="alert">
           {state.error}
         </span>
       )}
       {state.message && (
-        <span className="text-xs text-green-600">{state.message}</span>
+        <span className="text-success max-w-80 text-xs sm:text-right">{state.message}</span>
       )}
     </form>
   );

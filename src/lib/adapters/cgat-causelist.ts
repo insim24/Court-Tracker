@@ -1,5 +1,6 @@
+import { BENCH_SCHEMA_ID, type Bench } from "@/lib/benches";
+
 const CAUSELIST_URL = "https://cis.cgat.gov.in/catlive/display_causelist.php";
-const SRINAGAR_SCHEMA_ID = 119;
 
 export type CauselistEntry = {
   causelistDate: string; // ISO yyyy-mm-dd
@@ -26,17 +27,17 @@ export type CauselistEntry = {
 // archive on the source site. Each fetch is stored in our own DB so a
 // history builds up over time even though the source only shows "current".
 
-async function fetchLatestCauselistPdfUrl(): Promise<{
+async function fetchLatestCauselistPdfUrl(bench: Bench): Promise<{
   date: string;
   pdfUrl: string;
 }> {
   const body = new FormData();
-  body.append("schemas", String(SRINAGAR_SCHEMA_ID));
+  body.append("schemas", String(BENCH_SCHEMA_ID[bench]));
 
   const res = await fetch(CAUSELIST_URL, { method: "POST", body });
   if (!res.ok) {
     throw new Error(
-      `CGAT Srinagar causelist page failed: ${res.status} ${res.statusText}`,
+      `CGAT ${bench} causelist page failed: ${res.status} ${res.statusText}`,
     );
   }
   const html = await res.text();
@@ -47,7 +48,7 @@ async function fetchLatestCauselistPdfUrl(): Promise<{
   );
   if (!linkMatch || !dateMatch) {
     throw new Error(
-      "No causelist currently published for CGAT Srinagar (or page layout changed).",
+      `No causelist currently published for CGAT ${bench} (or page layout changed).`,
     );
   }
 
@@ -55,11 +56,14 @@ async function fetchLatestCauselistPdfUrl(): Promise<{
   return { date: dateMatch[1], pdfUrl };
 }
 
-async function fetchCauselistPdfBuffer(pdfUrl: string): Promise<Buffer> {
+async function fetchCauselistPdfBuffer(
+  bench: Bench,
+  pdfUrl: string,
+): Promise<Buffer> {
   const res = await fetch(pdfUrl);
   if (!res.ok) {
     throw new Error(
-      `CGAT Srinagar causelist PDF fetch failed: ${res.status} ${res.statusText}`,
+      `CGAT ${bench} causelist PDF fetch failed: ${res.status} ${res.statusText}`,
     );
   }
   const arrayBuffer = await res.arrayBuffer();
@@ -79,6 +83,9 @@ const BARE_CASE_RE = new RegExp(`^(${CASE_NO_TOKEN})\\s*(\\(PAPER LESS\\))?$`);
 const CASE_NO_RE = new RegExp(`^${CASE_NO_TOKEN}$`);
 const NOTE_LINE_RE =
   /^(OA|CP|MA|TA) FIXED (ON|FOR)\b|^SWP\b|^WP\b|^wpc\b|^DB$|^HIGHER UP$|^FRESH MA$|^ALONG WITH\b|^COD NOT FILED$|^P\/H$|^SECOND COPY\b|^SOFT COPY\b|^FUND COST\b/i;
+
+// Srinagar prints "AT 11:00 AM"; Jammu prints "10.30 A.M.(THROUGH HYBRID MODE)".
+const HEARING_TIME_RE = /^(?:AT\s+)?\d{1,2}[:.]\d{2}\s*[AP]\.?\s?M\b/i;
 
 const MONTHS = [
   "january", "february", "march", "april", "may", "june",
@@ -146,10 +153,12 @@ export function parseCauselistText(text: string): {
     }
     if (expectJudge) {
       expectJudge = false;
+      // "-, --" (Srinagar) or "- , --" (Jammu) is a placeholder, not a
+      // judge's name.
       if (
-        !/^-,?\s*--?$/.test(line) &&
+        !/^-\s*,?\s*--?$/.test(line) &&
         !/^COURT NO/i.test(line) &&
-        !/^AT\s+\d{1,2}:\d{2}/i.test(line)
+        !HEARING_TIME_RE.test(line)
       ) {
         judge = line;
         i++;
@@ -164,7 +173,7 @@ export function parseCauselistText(text: string): {
       i++;
       continue;
     }
-    if (/^AT\s+\d{1,2}:\d{2}\s*[AP]M/i.test(line)) {
+    if (HEARING_TIME_RE.test(line)) {
       hearingTime = line;
       i++;
       continue;
@@ -182,7 +191,8 @@ export function parseCauselistText(text: string): {
     }
 
     if (
-      line === "CENTRAL ADMINISTRATIVE TRIBUNAL SRINAGAR" ||
+      /^CENTRAL ADMINISTRATIVE TRIBUNAL (SRINAGAR|JAMMU)$/.test(line) ||
+      /^-\s*,?\s*--?$/.test(line) ||
       /^LIST OF CASES TO BE HEARD ON/i.test(line) ||
       /^SO\/Dy\. REGISTRAR/i.test(line) ||
       /^NOTE:-/.test(line) ||
@@ -366,12 +376,12 @@ function parseEntryBody(
 
 // --- Combined fetch + parse ------------------------------------------------
 
-export async function fetchAndParseCauselist(): Promise<{
+export async function fetchAndParseCauselist(bench: Bench): Promise<{
   causelistDate: string;
   entries: CauselistEntry[];
 }> {
-  const { date, pdfUrl } = await fetchLatestCauselistPdfUrl();
-  const buffer = await fetchCauselistPdfBuffer(pdfUrl);
+  const { date, pdfUrl } = await fetchLatestCauselistPdfUrl(bench);
+  const buffer = await fetchCauselistPdfBuffer(bench, pdfUrl);
   // Dynamic import: pdf-parse pulls in pdfjs-dist, which references browser
   // APIs (DOMMatrix) unavailable in some Node runtimes. Loading it eagerly at
   // module scope crashed every route that shared a bundle with this file

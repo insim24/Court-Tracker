@@ -3,6 +3,7 @@
 import { MonthCalendar } from "./month-calendar";
 import { StatusPill } from "./status-pill";
 import { useLiveCases } from "./live-cases";
+import { BenchBadge } from "./ui";
 
 function formatLongDate(iso: string) {
   // Noon UTC keeps the weekday right in every timezone.
@@ -46,7 +47,7 @@ export function CaseCalendar({ compact = true }: { compact?: boolean }) {
 
       {selectedDate && (
         <div
-          className="flex flex-col gap-2 rounded-lg border border-accent-border bg-surface p-3"
+          className="flex flex-col gap-2 rounded-xl border border-accent-border bg-accent-bg/40 p-3"
           aria-live="polite"
         >
           <div className="flex items-center justify-between gap-2">
@@ -56,7 +57,7 @@ export function CaseCalendar({ compact = true }: { compact?: boolean }) {
             <button
               type="button"
               onClick={() => selectDate(null)}
-              className="text-xs font-medium text-accent hover:underline"
+              className="btn btn-sm btn-ghost"
             >
               Clear ×
             </button>
@@ -73,8 +74,13 @@ export function CaseCalendar({ compact = true }: { compact?: boolean }) {
                     </span>
                     <StatusPill status={c.status} />
                   </div>
-                  <span className="text-xs text-muted">
-                    {c.case_number ?? "No case #"} · {c.court ?? "No court"}
+                  <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                    <span className="font-mono">{c.case_number ?? "No case #"}</span>
+                    {c.bench || (c.court && /^CAT /.test(c.court)) ? (
+                      <BenchBadge bench={c.bench} />
+                    ) : (
+                      <span>· {c.court ?? "No court"}</span>
+                    )}
                   </span>
                 </li>
               ))}

@@ -17,9 +17,7 @@ function TypeBadge({ type }: { type: CaseOrderRow["order_type"] }) {
   return (
     <span
       className={
-        type === "final"
-          ? "rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
-          : "rounded-full bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+        type === "final" ? "badge badge-success" : "badge badge-neutral"
       }
     >
       {type === "final" ? "Final order" : "Order sheet"}
@@ -33,7 +31,7 @@ function ViewLink({ href }: { href: string }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="font-medium text-accent hover:underline"
+      className="link"
     >
       View
     </a>
@@ -46,7 +44,7 @@ function RefreshButton() {
     <button
       type="submit"
       disabled={pending}
-      className="font-medium text-accent hover:underline disabled:opacity-50"
+      className="link disabled:opacity-50"
     >
       {pending ? "Checking CAT…" : "Refresh"}
     </button>
@@ -83,14 +81,14 @@ export function CaseOrders({
       {latest ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <TypeBadge type={latest.order_type} />
-          <span className="text-foreground">{formatDate(latest.order_date)}</span>
+          <span className="font-medium text-foreground tabular-nums">{formatDate(latest.order_date)}</span>
           <ViewLink href={latest.pdf_url} />
         </div>
       ) : (
-        <span className="text-muted">No orders yet</span>
+        <span className="text-muted italic">No orders yet</span>
       )}
 
-      <form action={formAction} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-500">
+      <form action={formAction} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
         <input type="hidden" name="caseId" value={caseId} />
         <RefreshButton />
         {lastChecked && (
@@ -100,7 +98,7 @@ export function CaseOrders({
           <button
             type="button"
             onClick={() => setShowEarlier((v) => !v)}
-            className="hover:underline"
+            className="rounded-sm hover:text-foreground hover:underline"
             aria-expanded={showEarlier}
           >
             {showEarlier ? "Hide earlier" : `${earlier.length} earlier`}
@@ -109,7 +107,7 @@ export function CaseOrders({
       </form>
 
       {state.error && (
-        <span className="text-red-600" role="alert">
+        <span className="text-error" role="alert">
           {state.error}
         </span>
       )}

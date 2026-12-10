@@ -1,10 +1,11 @@
 import { fetchAndParseCauselist } from "@/lib/adapters/cgat-causelist";
 import { createBackgroundClient } from "@/lib/supabase/background";
+import { BENCHES, type Bench } from "@/lib/benches";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type SyncResult =
-  | { error: string }
-  | { error: null; causelistDate: string; count: number };
+  | { error: string; bench: Bench }
+  | { error: null; bench: Bench; causelistDate: string; count: number };
 
 // The source site never exposes an archive, so causelist_entries is a
 // pure accumulate-only history (see migration 0003) with nothing else
@@ -22,18 +23,19 @@ function cutoffDateIso(daysAgo: number): string {
 // Supabase client so callers with a request-scoped (cookie-based) client can
 // reuse it instead of opening a second connection.
 export async function syncLatestCauselist(
+  bench: Bench,
   supabase?: SupabaseClient,
 ): Promise<SyncResult> {
   try {
-    const { causelistDate, entries } = await fetchAndParseCauselist();
+    const { causelistDate, entries } = await fetchAndParseCauselist(bench);
     if (entries.length === 0) {
-      return { error: "No entries parsed from the causelist PDF." };
+      return { error: "No entries parsed from the causelist PDF.", bench };
     }
 
     const client = supabase ?? createBackgroundClient();
     const rows = entries.map((e) => ({
       causelist_date: e.causelistDate || causelistDate,
-      bench: "Srinagar",
+      bench,
       court_no: e.courtNo,
       judge: e.judge,
       hearing_time: e.hearingTime,
@@ -60,10 +62,10 @@ export async function syncLatestCauselist(
 
     const { error } = await client
       .from("causelist_entries")
-      .upsert(rows, { onConflict: "causelist_date,case_no" });
+      .upsert(rows, { onConflict: "causelist_date,bench,case_no" });
 
     if (error) {
-      return { error: error.message };
+      return { error: error.message, bench };
     }
 
     // Best-effort: an old-entry cleanup failure shouldn't fail a successful
@@ -79,8 +81,23 @@ export async function syncLatestCauselist(
       );
     }
 
-    return { error: null, causelistDate, count: entries.length };
+    return { error: null, bench, causelistDate, count: entries.length };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Fetch failed." };
+    return {
+      error: err instanceof Error ? err.message : "Fetch failed.",
+      bench,
+    };
   }
+}
+
+// Fetches each requested bench in turn (both by default).
+export async function syncLatestCauselists(
+  benches: readonly Bench[] = BENCHES,
+  supabase?: SupabaseClient,
+): Promise<SyncResult[]> {
+  const results: SyncResult[] = [];
+  for (const bench of benches) {
+    results.push(await syncLatestCauselist(bench, supabase));
+  }
+  return results;
 }

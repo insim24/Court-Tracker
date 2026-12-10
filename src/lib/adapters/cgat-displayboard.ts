@@ -1,11 +1,9 @@
 import * as cheerio from "cheerio";
+import { BENCH_SCHEMA_ID, type Bench } from "@/lib/benches";
 
 const DISPLAYBOARD_URL = "https://cis.cgat.gov.in/catlive/Displayboard1.php";
 
-// Central Administrative Tribunal, Srinagar Bench. Same schema id (119)
-// used across the case-status, causelist, and display board sources — the
-// display board's "did" query param is just base64(schemaId).
-const SRINAGAR_SCHEMA_ID = 119;
+// The display board's "did" query param is just base64(bench schema id).
 
 export type DisplayBoardEntry = {
   courtNo: string; // e.g. "1", "2", or "Registrar Court"
@@ -71,12 +69,14 @@ export function parseDisplayBoardHtml(html: string): DisplayBoardEntry[] {
   return entries;
 }
 
-export async function fetchDisplayBoard(): Promise<DisplayBoardEntry[]> {
-  const did = Buffer.from(String(SRINAGAR_SCHEMA_ID)).toString("base64");
+export async function fetchDisplayBoard(
+  bench: Bench,
+): Promise<DisplayBoardEntry[]> {
+  const did = Buffer.from(String(BENCH_SCHEMA_ID[bench])).toString("base64");
   const res = await fetch(`${DISPLAYBOARD_URL}?did=${did}`);
   if (!res.ok) {
     throw new Error(
-      `CGAT Srinagar display board fetch failed: ${res.status} ${res.statusText}`,
+      `CGAT ${bench} display board fetch failed: ${res.status} ${res.statusText}`,
     );
   }
   return parseDisplayBoardHtml(await res.text());

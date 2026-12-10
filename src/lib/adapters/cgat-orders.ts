@@ -1,7 +1,7 @@
-import { type CaseTypeId } from "./cgat-srinagar";
+import { type CaseTypeId } from "./cgat-cases";
+import { BENCH_SCHEMA_ID, type Bench } from "@/lib/benches";
 
 const CATLIVE_BASE = "https://cis.cgat.gov.in/catlive/";
-const SRINAGAR_SCHEMA_ID = 119;
 
 export type OrderType = "daily" | "final";
 
@@ -16,6 +16,7 @@ export type OrderEntry = {
 };
 
 export type OrderSearchParams = {
+  bench: Bench;
   caseTypeId: CaseTypeId;
   caseNo: string | number;
   caseYear: string | number;
@@ -71,11 +72,11 @@ function parseOrderRows(html: string, orderType: OrderType): OrderEntry[] {
 async function fetchOrderReport(
   path: "order_detail.php" | "fiorder_detail.php",
   orderType: OrderType,
-  { caseTypeId, caseNo, caseYear }: OrderSearchParams,
+  { bench, caseTypeId, caseNo, caseYear }: OrderSearchParams,
 ): Promise<OrderEntry[]> {
   const url = new URL(path, CATLIVE_BASE);
   url.searchParams.set("caseNo", String(caseNo));
-  url.searchParams.set("benchCode1", String(SRINAGAR_SCHEMA_ID));
+  url.searchParams.set("benchCode1", String(BENCH_SCHEMA_ID[bench]));
   url.searchParams.set("caseType", String(caseTypeId));
   url.searchParams.set("year", String(caseYear));
   url.searchParams.set("id", "casetypewise");
@@ -83,7 +84,7 @@ async function fetchOrderReport(
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(
-      `CGAT Srinagar ${orderType} order lookup failed: ${res.status} ${res.statusText}`,
+      `CGAT ${bench} ${orderType} order lookup failed: ${res.status} ${res.statusText}`,
     );
   }
   return parseOrderRows(await res.text(), orderType);

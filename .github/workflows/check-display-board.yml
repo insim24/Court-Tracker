@@ -1,4 +1,4 @@
-name: Check CAT Srinagar Display Board
+name: Check CAT Display Boards (Srinagar + Jammu)
 
 on:
   schedule:

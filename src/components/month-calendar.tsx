@@ -104,14 +104,18 @@ export function MonthCalendar({
       setViewMonth(month);
     }
     if (onSelectDate) onSelectDate(cell.iso);
-    else router.push(`${basePath}?date=${cell.iso}`);
+    else
+      router.push(
+        `${basePath}${basePath.includes("?") ? "&" : "?"}date=${cell.iso}`,
+        { scroll: false },
+      );
   }
 
   return (
     <div
       className={[
-        "flex flex-col rounded-lg border border-accent-border bg-accent-bg",
-        compact ? "gap-2 p-3" : "gap-3 p-4",
+        "flex flex-col",
+        compact ? "gap-2" : "gap-3",
       ].join(" ")}
     >
       <div className="flex items-center justify-between">
@@ -120,8 +124,8 @@ export function MonthCalendar({
           onClick={() => goToMonth(-1)}
           aria-label="Previous month"
           className={[
-            "flex items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-accent-bg hover:text-foreground",
-            compact ? "h-6 w-6" : "h-8 w-8",
+            "flex items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-foreground active:scale-95",
+            compact ? "h-7 w-7" : "h-9 w-9",
           ].join(" ")}
         >
           <svg width={compact ? 12 : 16} height={compact ? 12 : 16} viewBox="0 0 16 16" fill="none">
@@ -147,8 +151,8 @@ export function MonthCalendar({
           onClick={() => goToMonth(1)}
           aria-label="Next month"
           className={[
-            "flex items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-accent-bg hover:text-foreground",
-            compact ? "h-6 w-6" : "h-8 w-8",
+            "flex items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-foreground active:scale-95",
+            compact ? "h-7 w-7" : "h-9 w-9",
           ].join(" ")}
         >
           <svg width={compact ? 12 : 16} height={compact ? 12 : 16} viewBox="0 0 16 16" fill="none">
@@ -168,7 +172,7 @@ export function MonthCalendar({
           <div
             key={label}
             className={[
-              "flex items-center justify-center font-medium text-zinc-500",
+              "flex items-center justify-center font-semibold text-muted-2",
               compact ? "h-5 text-[10px]" : "h-7 text-xs",
             ].join(" ")}
           >
@@ -190,33 +194,23 @@ export function MonthCalendar({
               aria-label={`${cell.iso}${isToday ? " (today)" : ""}${primaryCount > 0 ? `, ${primaryCount} ${primaryLabel.toLowerCase()}${primaryCount === 1 ? "" : "s"}` : ""}`}
               aria-pressed={isSelected}
               className={[
-                "relative flex aspect-square flex-col items-center justify-center rounded-md transition-colors",
-                compact ? "text-[11px]" : "rounded-lg text-sm",
-                cell.inCurrentMonth
-                  ? "text-foreground"
-                  : "text-zinc-400 hover:text-foreground dark:text-zinc-600 dark:hover:text-zinc-50",
+                "relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-xl transition-colors active:scale-95",
+                compact ? "text-[11px]" : "text-sm",
                 isSelected
-                  ? "bg-accent-border ring-2 ring-inset ring-accent"
-                  : "hover:bg-accent-bg",
+                  ? "bg-primary font-semibold text-primary-fg shadow-sm"
+                  : cell.inCurrentMonth
+                    ? "text-foreground hover:bg-surface-hover"
+                    : "text-muted-2 hover:bg-surface-hover hover:text-foreground",
+                isToday && !isSelected ? "ring-2 ring-inset ring-accent" : "",
               ].join(" ")}
             >
-              <span
-                className={
-                  isToday
-                    ? [
-                        "flex items-center justify-center rounded-full bg-green-800 font-semibold text-white",
-                        compact ? "h-4 w-4" : "h-6 w-6",
-                      ].join(" ")
-                    : ""
-                }
-              >
-                {cell.day}
-              </span>
+              <span className={isToday ? "font-bold" : ""}>{cell.day}</span>
               <span className={compact ? "flex h-2 items-center gap-0.5" : "flex h-3 items-center gap-0.5"}>
                 {primaryCount === 1 && (
                   <span
                     className={[
-                      "rounded-full bg-amber-500",
+                      "rounded-full",
+                      isSelected ? "bg-primary-fg" : "bg-amber-500",
                       compact ? "h-1 w-1" : "h-1.5 w-1.5",
                     ].join(" ")}
                     title={`1 ${primaryLabel}`}
@@ -225,7 +219,7 @@ export function MonthCalendar({
                 {primaryCount > 1 && (
                   <span
                     className={[
-                      "rounded-full bg-amber-500 font-semibold leading-none text-white",
+                      "rounded-full bg-amber-400 font-bold leading-none text-amber-950",
                       compact ? "px-1 text-[8px]" : "px-1.5 py-px text-[10px]",
                     ].join(" ")}
                     title={`${primaryCount} ${primaryLabel}s`}
@@ -235,7 +229,7 @@ export function MonthCalendar({
                 )}
                 {primaryCount === 0 && hasSecondary && (
                   <span
-                    className="h-1 w-1 rounded-full bg-zinc-400 dark:bg-zinc-600"
+                    className={`h-1 w-1 rounded-full ${isSelected ? "bg-primary-fg" : "bg-muted-2"}`}
                     title={secondaryLabel}
                   />
                 )}
@@ -246,13 +240,16 @@ export function MonthCalendar({
       </div>
 
       {!compact && (
-        <div className="flex items-center gap-4 text-xs text-zinc-500">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-md ring-2 ring-inset ring-accent" /> Today
+          </span>
           <span className="flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> {primaryLabel}
           </span>
           {secondaryLabel && (
             <span className="flex items-center gap-1">
-              <span className="h-1 w-1 rounded-full bg-zinc-400 dark:bg-zinc-600" />{" "}
+              <span className="h-1 w-1 rounded-full bg-muted-2" />{" "}
               {secondaryLabel}
             </span>
           )}

@@ -35,7 +35,7 @@ create table if not exists public.case_files (
   storage_path text not null unique,
   file_name text not null,
   size_bytes bigint,
-  created_at timestamptz not null default now(),
+  uploaded_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
@@ -50,6 +50,15 @@ create trigger case_files_set_updated_at
 -- 3. Lock the table down: RLS on, and deliberately NO policies.
 alter table public.case_files enable row level security;
 revoke all on public.case_files from anon, authenticated;
+
+-- 4. Storage policies: deliberately none for this bucket either.
+--    Supabase Storage denies every request that no policy allows, so with
+--    no policies the public anon key can't list, download, upload or delete
+--    anything in 'case-files'. The app doesn't need any: its server code
+--    uses the service_role key (which bypasses policies) and gives the
+--    browser one-time signed upload tokens and 5-minute signed view links.
+--    Adding an "anon can read/insert" policy here would expose every file
+--    to anyone who opens the website, so please don't.
 
 -- Note: deleting a case removes its case_files rows (on delete cascade), but
 -- not the PDFs in storage; the app's deleteCase action removes those first.

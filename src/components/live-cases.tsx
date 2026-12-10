@@ -6,7 +6,7 @@ import type { Case } from "@/lib/types";
 
 export type CalendarCase = Pick<
   Case,
-  "id" | "title" | "case_number" | "court" | "status" | "next_hearing_date"
+  "id" | "title" | "case_number" | "court" | "status" | "next_hearing_date" | "bench"
 >;
 
 type LiveCasesValue = {

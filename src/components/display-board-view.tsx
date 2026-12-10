@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { DisplayBoardEntry } from "@/lib/adapters/cgat-displayboard";
+import { BENCH_SLUG, type Bench } from "@/lib/benches";
+import { EmptyState } from "@/components/ui";
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -22,9 +24,9 @@ type BoardResult =
   | { ok: true; entries: DisplayBoardEntry[]; fetchedAt: string }
   | { ok: false; error: string };
 
-async function fetchBoard(): Promise<BoardResult> {
+async function fetchBoard(bench: Bench): Promise<BoardResult> {
   try {
-    const res = await fetch("/api/cgat/srinagar/display-board", {
+    const res = await fetch(`/api/cgat/${BENCH_SLUG[bench]}/display-board`, {
       cache: "no-store",
     });
     const data = await res.json();
@@ -44,16 +46,21 @@ function CourtRow({ entry }: { entry: DisplayBoardEntry }) {
       : `Court ${entry.courtNo}`;
 
   return (
-    <li className="flex flex-col gap-0.5 border-t border-border pt-2 first:border-t-0 first:pt-0">
+    <li className="flex flex-col gap-0.5 rounded-xl bg-surface-hover/60 px-3 py-2.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-accent-strong">
-          <span
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${entry.inSession ? "bg-green-500" : "bg-zinc-400 dark:bg-zinc-600"}`}
-          />
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase">
+          <span className="relative flex h-2 w-2">
+            {entry.inSession && (
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
+            )}
+            <span
+              className={`relative inline-flex h-2 w-2 rounded-full ${entry.inSession ? "bg-emerald-500" : "bg-muted-2"}`}
+            />
+          </span>
           {label}
         </span>
         {entry.inSession && (
-          <span className="text-base font-semibold text-foreground">
+          <span className="text-xl font-semibold tracking-tight text-foreground tabular-nums">
             #{entry.itemNo ?? "—"}
           </span>
         )}
@@ -71,7 +78,7 @@ function CourtRow({ entry }: { entry: DisplayBoardEntry }) {
             </span>
           )}
           {entry.passover && (
-            <span className="text-[11px] text-zinc-500">
+            <span className="text-[11px] text-muted">
               Passover: {entry.passover}
             </span>
           )}
@@ -87,7 +94,7 @@ function CourtRow({ entry }: { entry: DisplayBoardEntry }) {
   );
 }
 
-export function DisplayBoardView() {
+export function DisplayBoardView({ bench }: { bench: Bench }) {
   const [entries, setEntries] = useState<DisplayBoardEntry[]>([]);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -104,13 +111,13 @@ export function DisplayBoardView() {
   }, []);
 
   const load = useCallback(() => {
-    fetchBoard().then(applyResult);
-  }, [applyResult]);
+    fetchBoard(bench).then(applyResult);
+  }, [applyResult, bench]);
 
   useEffect(() => {
     let active = true;
     const tick = () => {
-      fetchBoard().then((result) => {
+      fetchBoard(bench).then((result) => {
         if (active) applyResult(result);
       });
     };
@@ -120,7 +127,7 @@ export function DisplayBoardView() {
       active = false;
       clearInterval(interval);
     };
-  }, [applyResult]);
+  }, [applyResult, bench]);
 
   const sorted = [...entries].sort(
     (a, b) => courtSortKey(a.courtNo) - courtSortKey(b.courtNo),
@@ -128,7 +135,7 @@ export function DisplayBoardView() {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
         <span>
           {fetchedAt
             ? `Updated ${formatTime(fetchedAt)} · every ${POLL_INTERVAL_MS / 1000}s`
@@ -137,23 +144,29 @@ export function DisplayBoardView() {
         <button
           type="button"
           onClick={load}
-          className="font-medium text-accent hover:underline"
+          className="btn btn-sm btn-ghost min-h-7 px-2"
         >
           Refresh
         </button>
       </div>
 
       {error && (
-        <p className="text-xs text-red-600" role="alert">
+        <p className="text-error text-xs" role="alert">
           {error}
         </p>
       )}
 
       {!error && !loading && sorted.length === 0 && (
-        <p className="text-xs text-muted">
-          No courts are on the board right now. It only lists courts that
-          are active.
-        </p>
+        <EmptyState icon="board" title="No courts on the board" compact>
+          The board only lists courts that are sitting right now.
+        </EmptyState>
+      )}
+
+      {loading && sorted.length === 0 && !error && (
+        <div className="flex flex-col gap-2" aria-hidden>
+          <div className="skeleton h-14" />
+          <div className="skeleton h-14" />
+        </div>
       )}
 
       {sorted.length > 0 && (

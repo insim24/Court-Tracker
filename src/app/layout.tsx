@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { ThemeProvider } from "@/components/theme-provider";
-import { SettingsButton } from "@/components/settings-button";
+import { AppNav } from "@/components/app-nav";
 import { THEMES, THEME_IDS } from "@/lib/themes";
 import "./globals.css";
 
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2563eb",
+  themeColor: "#f2f6fc",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -55,8 +55,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <ThemeProvider>
           <ServiceWorkerRegister />
-          {children}
-          <SettingsButton />
+          <AppNav />
+          {/* Bottom padding clears the phone tab bar. */}
+          <div className="flex flex-1 flex-col pb-24 md:pb-10">{children}</div>
         </ThemeProvider>
       </body>
     </html>
