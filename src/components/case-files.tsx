@@ -11,6 +11,7 @@ import {
 } from "@/app/case-files-actions";
 import { MAX_CASE_FILE_BYTES, type CaseFileRow } from "@/lib/case-files";
 import { EmptyState } from "@/components/ui";
+import { reportClient } from "@/components/client-diagnostics";
 import { formatIstDate } from "@/lib/date";
 
 const BUCKET = "case-files";
@@ -234,7 +235,14 @@ function CaseFilesDialog({
 
   useEffect(() => {
     const d = dialogRef.current;
-    if (d && !d.open) d.showModal();
+    reportClient("dialog-effect", d ? `found, open=${d.open}` : "no dialog element");
+    try {
+      if (d && !d.open) d.showModal();
+      const r = d?.getBoundingClientRect();
+      reportClient("dialog-shown", `open=${d?.open} rect=${r ? [r.x, r.y, r.width, r.height].map(Math.round).join(",") : "-"}`);
+    } catch (err) {
+      reportClient("dialog-error", String(err));
+    }
   }, []);
 
   async function uploadPdfs(list: FileList | null) {
@@ -301,7 +309,10 @@ function CaseFilesDialog({
   return (
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onClose={() => {
+        reportClient("dialog-closed");
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === dialogRef.current) dialogRef.current?.close();
       }}
@@ -506,7 +517,10 @@ export function CaseFiles({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          reportClient("add-files-onClick", caseId.slice(0, 8));
+          setOpen(true);
+        }}
         className="btn btn-sm btn-soft"
       >
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden>

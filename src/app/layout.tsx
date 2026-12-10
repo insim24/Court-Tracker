@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AppNav } from "@/components/app-nav";
+import { ClientDiagnostics } from "@/components/client-diagnostics";
 import { THEMES, THEME_IDS } from "@/lib/themes";
 import "./globals.css";
 
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <ThemeProvider>
           <ServiceWorkerRegister />
+          <ClientDiagnostics />
           <AppNav />
           {/* Bottom padding clears the phone tab bar. */}
           <div className="flex flex-1 flex-col pb-24 md:pb-10">{children}</div>
