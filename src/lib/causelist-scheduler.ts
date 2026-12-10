@@ -1,12 +1,10 @@
 import cron from "node-cron";
 import { syncLatestCauselists } from "@/lib/causelist-sync";
 
-// Runs once a day at 18:00 server time (chosen as a reasonable time for the
-// tribunal to have published the next hearing day's causelist by). Only
-// fires while this Node.js process is actually running — there's no
-// external host-level cron here, so a stopped dev server or a machine that's
-// asleep simply won't sync until it's next running past this time.
-const DAILY_SCHEDULE = "0 18 * * *";
+// Local-dev only: same times as the production Vercel Schedules in
+// vercel.json (18:30, 21:00 and 09:00 IST). Only fires while this Node.js
+// process is running; on Vercel, Schedules call /api/cron/sync-causelists.
+const DAILY_SCHEDULES = ["30 18 * * *", "0 21 * * *", "0 9 * * *"];
 
 let started = false;
 
@@ -26,8 +24,10 @@ export function startCauselistScheduler() {
   if (started) return;
   started = true;
 
-  cron.schedule(DAILY_SCHEDULE, runSync);
+  for (const expr of DAILY_SCHEDULES) {
+    cron.schedule(expr, runSync, { timezone: "Asia/Kolkata" });
+  }
   console.log(
-    `[causelist-scheduler] registered, will run daily at 18:00 (schedule: ${DAILY_SCHEDULE})`,
+    "[causelist-scheduler] registered: daily at 18:30, 21:00 and 09:00 IST",
   );
 }

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "causelist-evening": {
+      "schedule": "30 18 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/cron/sync-causelists",
+      "requestMethod": "GET"
+    },
+    "causelist-night": {
+      "schedule": "0 21 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/cron/sync-causelists",
+      "requestMethod": "GET"
+    },
+    "causelist-morning": {
+      "schedule": "0 9 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/cron/sync-causelists",
+      "requestMethod": "GET"
+    }
+  }
+}
