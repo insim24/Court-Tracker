@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, CASE_FILES_BUCKET } from "@/lib/supabase/admin";
 import {
   refreshCase,
   parseCgatCaseNo,
@@ -51,6 +52,20 @@ export async function addCase(
 }
 
 export async function deleteCase(id: string): Promise<void> {
+  // The case's file rows cascade away with it, but the PDFs in storage
+  // don't, so remove those first.
+  const admin = createAdminClient();
+  if (admin) {
+    const { data: files } = await admin
+      .from("case_files")
+      .select("storage_path")
+      .eq("case_id", id);
+    const paths = (files ?? []).map((f) => f.storage_path as string);
+    if (paths.length > 0) {
+      await admin.storage.from(CASE_FILES_BUCKET).remove(paths);
+    }
+  }
+
   const supabase = await createClient();
   await supabase.from("cases").delete().eq("id", id);
   revalidatePath("/");
@@ -322,6 +337,23 @@ export async function unsubscribeFromPush(
   return { error: error?.message ?? null };
 }
 
+// Deletes a case's order rows that the fetch stamped `stamp` didn't
+// re-confirm. Only called for cases whose fetch succeeded AND returned at
+// least one order, so a CAT outage or empty response never wipes good data.
+async function purgeStaleOrders(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  caseIds: string[],
+  stamp: string,
+): Promise<{ error: string | null }> {
+  if (caseIds.length === 0) return { error: null };
+  const { error } = await supabase
+    .from("case_orders")
+    .delete()
+    .in("case_id", caseIds)
+    .lt("fetched_at", stamp);
+  return { error: error?.message ?? null };
+}
+
 export type FetchOrdersState = {
   error: string | null;
   message: string | null;
@@ -365,6 +397,7 @@ export async function fetchCaseOrders(
       return { error: null, message: "No orders published for this case yet." };
     }
 
+    const stamp = new Date().toISOString();
     const { error: upsertError } = await supabase.from("case_orders").upsert(
       orders.map((o) => ({
         case_id: caseId,
@@ -374,12 +407,20 @@ export async function fetchCaseOrders(
         applicant: o.applicant,
         respondent: o.respondent,
         pdf_url: o.pdfUrl,
+        fetched_at: stamp,
       })),
       { onConflict: "case_id,pdf_url" },
     );
 
     if (upsertError) {
       return { error: upsertError.message, message: null };
+    }
+
+    // Anything this fetch didn't re-confirm is no longer on the CAT site
+    // (or its link changed): drop it so the column never shows stale rows.
+    const { error: purgeError } = await purgeStaleOrders(supabase, [caseId], stamp);
+    if (purgeError) {
+      return { error: purgeError, message: null };
     }
 
     revalidatePath("/");
@@ -429,6 +470,8 @@ export async function fetchAllCaseOrders(
 
   let totalOrders = 0;
   let failedCases = 0;
+  const stamp = new Date().toISOString();
+  const refreshedCaseIds: string[] = [];
   const rows: {
     case_id: string;
     order_type: "daily" | "final";
@@ -437,6 +480,7 @@ export async function fetchAllCaseOrders(
     applicant: string | null;
     respondent: string | null;
     pdf_url: string;
+    fetched_at: string;
   }[] = [];
 
   for (let i = 0; i < targets.length; i += ORDER_FETCH_CONCURRENCY) {
@@ -454,6 +498,9 @@ export async function fetchAllCaseOrders(
         continue;
       }
       totalOrders += result.value.orders.length;
+      if (result.value.orders.length > 0) {
+        refreshedCaseIds.push(result.value.id);
+      }
       for (const o of result.value.orders) {
         rows.push({
           case_id: result.value.id,
@@ -463,6 +510,7 @@ export async function fetchAllCaseOrders(
           applicant: o.applicant,
           respondent: o.respondent,
           pdf_url: o.pdfUrl,
+          fetched_at: stamp,
         });
       }
     }
@@ -474,6 +522,14 @@ export async function fetchAllCaseOrders(
       .upsert(rows, { onConflict: "case_id,pdf_url" });
     if (upsertError) {
       return { error: upsertError.message, message: null };
+    }
+    const { error: purgeError } = await purgeStaleOrders(
+      supabase,
+      refreshedCaseIds,
+      stamp,
+    );
+    if (purgeError) {
+      return { error: purgeError, message: null };
     }
   }
 

@@ -6,6 +6,7 @@ import {
   setNextHearingDate,
   type SetNextHearingState,
 } from "@/app/actions";
+import { useLiveCases } from "@/components/live-cases";
 
 const initialState: SetNextHearingState = { error: null, success: false };
 
@@ -40,10 +41,16 @@ export function NextHearingEditor({
   className?: string;
 }) {
   const [editing, setEditing] = useState(false);
+  const live = useLiveCases();
   const [state, formAction] = useActionState(
     async (prev: SetNextHearingState, formData: FormData) => {
+      const raw = formData.get("next_hearing_date");
+      const next = typeof raw === "string" && raw ? raw : null;
+      // Update the calendar right away; roll back if the save fails.
+      live?.setHearingDate(caseId, next);
       const result = await setNextHearingDate(prev, formData);
       if (result.success) setEditing(false);
+      else live?.setHearingDate(caseId, value);
       return result;
     },
     initialState,

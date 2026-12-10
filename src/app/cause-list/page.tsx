@@ -6,6 +6,7 @@ import { CauselistCalendar } from "@/components/causelist-calendar";
 import { PushSubscribeButton } from "@/components/push-subscribe-button";
 import { DisplayBoardView } from "@/components/display-board-view";
 import { matchWatchedAdvocate } from "@/lib/causelist-matching";
+import { todayIso } from "@/lib/date";
 import type { CauselistEntryRow, WatchedAdvocate, Case } from "@/lib/types";
 
 type TrackedCaseInfo = Pick<
@@ -16,14 +17,6 @@ type TrackedCaseInfo = Pick<
 function formatDate(value: string | null) {
   if (!value) return "—";
   return new Date(value + "T00:00:00").toLocaleDateString();
-}
-
-function todayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
 }
 
 // Supabase caps every response at 1000 rows, and the full history is well

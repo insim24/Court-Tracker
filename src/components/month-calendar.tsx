@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { todayIso as istTodayIso } from "@/lib/date";
 
 const WEEKDAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTH_LABELS = [
@@ -61,6 +62,7 @@ export function MonthCalendar({
   secondaryDates,
   secondaryLabel,
   compact = false,
+  onSelectDate,
 }: {
   basePath: string;
   selectedDate: string | null;
@@ -69,10 +71,18 @@ export function MonthCalendar({
   secondaryDates?: string[];
   secondaryLabel?: string;
   compact?: boolean;
+  // When given, clicking a day calls this instead of navigating to
+  // `${basePath}?date=...`.
+  onSelectDate?: (iso: string) => void;
 }) {
   const router = useRouter();
-  const today = new Date();
-  const todayIso = toIso(today.getFullYear(), today.getMonth(), today.getDate());
+  // "Today" is always the IST date, and it rolls over at IST midnight even
+  // if the page is left open.
+  const [todayIso, setTodayIso] = useState(() => istTodayIso());
+  useEffect(() => {
+    const id = setInterval(() => setTodayIso(istTodayIso()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const initial = selectedDate ? parseIso(selectedDate) : parseIso(todayIso);
   const [viewYear, setViewYear] = useState(initial.year);
@@ -93,7 +103,8 @@ export function MonthCalendar({
       setViewYear(year);
       setViewMonth(month);
     }
-    router.push(`${basePath}?date=${cell.iso}`);
+    if (onSelectDate) onSelectDate(cell.iso);
+    else router.push(`${basePath}?date=${cell.iso}`);
   }
 
   return (
@@ -176,6 +187,8 @@ export function MonthCalendar({
               key={cell.iso}
               type="button"
               onClick={() => selectDay(cell)}
+              aria-label={`${cell.iso}${isToday ? " (today)" : ""}${primaryCount > 0 ? `, ${primaryCount} ${primaryLabel.toLowerCase()}${primaryCount === 1 ? "" : "s"}` : ""}`}
+              aria-pressed={isSelected}
               className={[
                 "relative flex aspect-square flex-col items-center justify-center rounded-md transition-colors",
                 compact ? "text-[11px]" : "rounded-lg text-sm",
@@ -199,15 +212,26 @@ export function MonthCalendar({
               >
                 {cell.day}
               </span>
-              <span className={compact ? "flex h-1 items-center gap-0.5" : "flex h-1.5 items-center gap-0.5"}>
-                {primaryCount > 0 && (
+              <span className={compact ? "flex h-2 items-center gap-0.5" : "flex h-3 items-center gap-0.5"}>
+                {primaryCount === 1 && (
                   <span
                     className={[
                       "rounded-full bg-amber-500",
                       compact ? "h-1 w-1" : "h-1.5 w-1.5",
                     ].join(" ")}
-                    title={`${primaryCount} ${primaryLabel}${primaryCount === 1 ? "" : "s"}`}
+                    title={`1 ${primaryLabel}`}
                   />
+                )}
+                {primaryCount > 1 && (
+                  <span
+                    className={[
+                      "rounded-full bg-amber-500 font-semibold leading-none text-white",
+                      compact ? "px-1 text-[8px]" : "px-1.5 py-px text-[10px]",
+                    ].join(" ")}
+                    title={`${primaryCount} ${primaryLabel}s`}
+                  >
+                    {primaryCount}
+                  </span>
                 )}
                 {primaryCount === 0 && hasSecondary && (
                   <span

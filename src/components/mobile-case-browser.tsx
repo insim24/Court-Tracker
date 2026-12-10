@@ -5,24 +5,10 @@ import { deleteCase } from "@/app/actions";
 import { RefreshCgatButton } from "@/components/refresh-cgat-button";
 import { CaseOrders } from "@/components/case-orders";
 import { NextHearingEditor } from "@/components/next-hearing-editor";
+import { CaseFiles } from "@/components/case-files";
+import { StatusPill } from "@/components/status-pill";
+import type { CaseFileRow } from "@/lib/case-files";
 import type { Case, CaseOrderRow } from "@/lib/types";
-
-const STATUS_STYLES: Record<string, string> = {
-  open: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
-  pending: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  closed: "bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
-};
-
-function StatusPill({ status }: { status: string }) {
-  const cls = STATUS_STYLES[status] ?? STATUS_STYLES.closed;
-  return (
-    <span
-      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${cls}`}
-    >
-      {status}
-    </span>
-  );
-}
 
 function SearchIcon() {
   return (
@@ -47,9 +33,13 @@ function SearchIcon() {
 export function MobileCaseBrowser({
   cases,
   ordersByCase,
+  filesByCase,
+  filesEnabled,
 }: {
   cases: Case[];
   ordersByCase: Record<string, CaseOrderRow[]>;
+  filesByCase: Record<string, CaseFileRow[]>;
+  filesEnabled: boolean;
 }) {
   const [query, setQuery] = useState("");
 
@@ -106,6 +96,23 @@ export function MobileCaseBrowser({
                   />
                 </dd>
               </div>
+              <div className="col-span-2">
+                <dt className="text-zinc-400 0">Latest order</dt>
+                <dd>
+                  <CaseOrders caseId={c.id} orders={ordersByCase[c.id] ?? []} />
+                </dd>
+              </div>
+              <div className="col-span-2">
+                <dt className="mb-1 text-zinc-400 0">Case files</dt>
+                <dd>
+                  <CaseFiles
+                    caseId={c.id}
+                    caseTitle={c.title}
+                    files={filesByCase[c.id] ?? []}
+                    enabled={filesEnabled}
+                  />
+                </dd>
+              </div>
             </dl>
             <div className="mt-1 flex items-center justify-between gap-2 border-t border-blue-50 pt-2">
               <div>
@@ -122,7 +129,6 @@ export function MobileCaseBrowser({
                 </button>
               </form>
             </div>
-            <CaseOrders caseId={c.id} orders={ordersByCase[c.id] ?? []} />
           </div>
         ))}
       </div>
