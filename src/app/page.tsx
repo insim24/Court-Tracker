@@ -4,6 +4,14 @@ import { CaseBenchSelect } from "@/components/case-bench-select";
 import { DeleteCaseButton } from "@/components/delete-case-button";
 import { StatusPill } from "@/components/status-pill";
 import { EmptyState, PageHeader } from "@/components/ui";
+import {
+  CaseSearchButton,
+  CaseSearchField,
+  CaseSearchNoResults,
+  CaseSearchProvider,
+  HideWhenNoMatches,
+  SearchableRow,
+} from "@/components/case-search";
 import { parseCgatCaseNo } from "@/lib/adapters/cgat-cases";
 import { todayIso } from "@/lib/date";
 import { CaseForm } from "@/components/case-form";
@@ -71,6 +79,25 @@ function canRefreshFromCgat(c: Case) {
     (c.cgat_case_type_id && c.cgat_case_no && c.cgat_case_year) ||
       (c.case_number && parseCgatCaseNo(c.case_number)),
   );
+}
+
+// Everything a search should find a case by: names, number, bench, court,
+// status and the hearing date in both 2026-12-19 and 19/12/2026 forms.
+function searchTextFor(c: Case) {
+  const d = c.next_hearing_date;
+  return [
+    c.title,
+    c.case_number,
+    c.bench ?? "Srinagar",
+    c.court,
+    c.case_type,
+    c.status,
+    c.notes,
+    d,
+    d ? d.split("-").reverse().join("/") : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function addDaysIso(iso: string, days: number) {
@@ -181,6 +208,9 @@ export default async function Home({
             </section>
           </aside>
 
+          <CaseSearchProvider
+            items={visibleCases.map((c) => ({ id: c.id, text: searchTextFor(c) }))}
+          >
           <section className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-start-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="section-title">
@@ -188,12 +218,18 @@ export default async function Home({
                   ? `Hearings on ${formatShortDate(selectedDate)}`
                   : `All cases (${allCases.length})`}
               </h2>
-              {selectedDate && (
-                <Link href="/" scroll={false} className="btn btn-sm btn-soft">
-                  Show all cases ×
-                </Link>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {visibleCases.length > 0 && <CaseSearchButton />}
+                {selectedDate && (
+                  <Link href="/" scroll={false} className="btn btn-sm btn-soft">
+                    Show all cases ×
+                  </Link>
+                )}
+              </div>
             </div>
+
+            <CaseSearchField />
+            <CaseSearchNoResults />
 
             {error && (
               <p className="text-error text-sm" role="alert">
@@ -216,6 +252,7 @@ export default async function Home({
 
             {!error && visibleCases.length > 0 && (
               <>
+                <HideWhenNoMatches>
                 <div className="card hidden overflow-x-auto lg:block">
                   <table className="data-table">
                     <thead>
@@ -231,7 +268,7 @@ export default async function Home({
                     </thead>
                     <tbody>
                       {visibleCases.map((c) => (
-                        <tr key={c.id}>
+                        <SearchableRow key={c.id} id={c.id}>
                           <td className="min-w-48 max-w-64">
                             <div className="flex flex-col gap-1">
                               <span className="font-medium text-foreground">{c.title}</span>
@@ -267,11 +304,12 @@ export default async function Home({
                               <DeleteCaseButton caseId={c.id} />
                             </div>
                           </td>
-                        </tr>
+                        </SearchableRow>
                       ))}
                     </tbody>
                   </table>
                 </div>
+                </HideWhenNoMatches>
 
                 <MobileCaseBrowser
                   cases={visibleCases}
@@ -283,6 +321,7 @@ export default async function Home({
               </>
             )}
           </section>
+          </CaseSearchProvider>
 
           <section className="card card-pad flex flex-col gap-4 lg:col-start-1 lg:row-start-2">
             <div>

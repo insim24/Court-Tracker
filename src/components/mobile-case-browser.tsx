@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { RefreshCgatButton } from "@/components/refresh-cgat-button";
 import { CaseOrders } from "@/components/case-orders";
 import { NextHearingEditor } from "@/components/next-hearing-editor";
@@ -8,21 +8,12 @@ import { CaseFiles } from "@/components/case-files";
 import { CaseBenchSelect } from "@/components/case-bench-select";
 import { DeleteCaseButton } from "@/components/delete-case-button";
 import { StatusPill } from "@/components/status-pill";
-import { EmptyState } from "@/components/ui";
+import { useCaseSearch } from "@/components/case-search";
 import type { CaseFileRow } from "@/lib/case-files";
 import type { Case, CaseOrderRow } from "@/lib/types";
 
-function SearchIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="text-muted" aria-hidden>
-      <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M11 11L14.5 14.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-// Phone layout: one card per case, then the search box (calendar first,
-// then the list, then search, as the page has always been ordered).
+// Phone layout: one card per case. Searching uses the Search button above
+// the list (shared with the desktop table).
 export function MobileCaseBrowser({
   cases,
   ordersByCase,
@@ -36,25 +27,13 @@ export function MobileCaseBrowser({
   filesEnabled: boolean;
   refreshable: string[];
 }) {
-  const [query, setQuery] = useState("");
+  const search = useCaseSearch();
   const canRefresh = useMemo(() => new Set(refreshable), [refreshable]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return cases;
-    return cases.filter((c) =>
-      [c.title, c.case_number, c.court, c.status, c.bench]
-        .filter((v): v is string => Boolean(v))
-        .some((v) => v.toLowerCase().includes(q)),
-    );
-  }, [cases, query]);
+  const filtered = search ? cases.filter((c) => search.matches(c.id)) : cases;
 
   return (
     <>
       <div className="flex flex-col gap-3 lg:hidden">
-        {filtered.length === 0 && (
-          <EmptyState icon="search" title={`No cases match "${query}"`} compact />
-        )}
         {filtered.map((c) => (
           <article key={c.id} className="card flex flex-col gap-3 p-4">
             <div className="flex items-start justify-between gap-3">
@@ -98,22 +77,6 @@ export function MobileCaseBrowser({
             </div>
           </article>
         ))}
-      </div>
-
-      <div className="lg:hidden">
-        <div className="relative">
-          <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2">
-            <SearchIcon />
-          </span>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search your cases…"
-            aria-label="Search your cases"
-            className="input rounded-full pl-10"
-          />
-        </div>
       </div>
     </>
   );
