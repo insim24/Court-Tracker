@@ -322,7 +322,17 @@ function CaseFilesDialog({
         viewing ? "sm:h-[90dvh] sm:max-w-5xl" : "sm:max-w-lg",
       ].join(" ")}
     >
-      <div className="flex h-full max-h-[92dvh] flex-col">
+      {/* No h-full here: the dialog's height is "fit-content", so a 100%
+          child is circular, and real iPhone browsers resolve it to 0,
+          collapsing the sheet to a 2px line. Content sets the height; only
+          the desktop PDF viewer (where the dialog has a fixed height)
+          fills it. */}
+      <div
+        className={[
+          "flex max-h-[92dvh] flex-col",
+          viewing ? "sm:h-full" : "",
+        ].join(" ")}
+      >
         <div className="flex items-start justify-between gap-3 border-b border-border p-4">
           <div className="min-w-0">
             <h2 className="text-base font-semibold">
