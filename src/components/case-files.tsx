@@ -357,43 +357,50 @@ function CaseFilesDialog({
           />
         ) : (
           <div className="flex flex-col gap-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {/* Each button is a <label> wrapping its file input, and the
+                input is only visually hidden (sr-only), never display:none.
+                iPhone Safari ignores code that "clicks" a fully hidden file
+                input, so the picker never opened there; a real tap on a
+                label always opens it, on every browser. */}
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => pdfInputRef.current?.click()}
-                className="btn btn-primary min-h-12 rounded-2xl"
+              <label
+                className={[
+                  "btn btn-primary min-h-12 cursor-pointer rounded-2xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
+                  busy !== null ? "pointer-events-none opacity-50" : "",
+                ].join(" ")}
               >
                 Upload PDFs
-              </button>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => cameraInputRef.current?.click()}
-                className="btn btn-soft min-h-12 rounded-2xl"
+                <input
+                  ref={pdfInputRef}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  multiple
+                  disabled={busy !== null}
+                  className="sr-only"
+                  onChange={(e) => uploadPdfs(e.target.files)}
+                />
+              </label>
+              <label
+                className={[
+                  "btn btn-soft min-h-12 cursor-pointer rounded-2xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
+                  busy !== null ? "pointer-events-none opacity-50" : "",
+                ].join(" ")}
               >
                 {scanPages.length > 0 ? "Scan next page" : "Scan with camera"}
-              </button>
-              <input
-                ref={pdfInputRef}
-                type="file"
-                accept="application/pdf,.pdf"
-                multiple
-                hidden
-                onChange={(e) => uploadPdfs(e.target.files)}
-              />
-              <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                hidden
-                onChange={(e) => {
-                  const picked = e.target.files ? [...e.target.files] : [];
-                  setScanPages((prev) => [...prev, ...picked]);
-                  e.target.value = "";
-                }}
-              />
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  disabled={busy !== null}
+                  className="sr-only"
+                  onChange={(e) => {
+                    const picked = e.target.files ? [...e.target.files] : [];
+                    setScanPages((prev) => [...prev, ...picked]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
             </div>
 
             {scanPages.length > 0 && (
