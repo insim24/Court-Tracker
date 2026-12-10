@@ -5,12 +5,13 @@ import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import { fetchCaseOrders, type FetchOrdersState } from "@/app/actions";
 import type { CaseOrderRow } from "@/lib/types";
+import { formatIsoDate, formatIstDate } from "@/lib/date";
 
 const initialState: FetchOrdersState = { error: null, message: null };
 
 function formatDate(value: string | null) {
   if (!value) return "Undated";
-  return new Date(value + "T00:00:00").toLocaleDateString("en-GB");
+  return formatIsoDate(value);
 }
 
 function TypeBadge({ type }: { type: CaseOrderRow["order_type"] }) {
@@ -92,7 +93,7 @@ export function CaseOrders({
         <input type="hidden" name="caseId" value={caseId} />
         <RefreshButton />
         {lastChecked && (
-          <span>checked {new Date(lastChecked).toLocaleDateString("en-GB")}</span>
+          <span>checked {formatIstDate(lastChecked)}</span>
         )}
         {earlier.length > 0 && (
           <button

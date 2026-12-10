@@ -11,6 +11,7 @@ import {
 } from "@/app/case-files-actions";
 import { MAX_CASE_FILE_BYTES, type CaseFileRow } from "@/lib/case-files";
 import { EmptyState } from "@/components/ui";
+import { formatIstDate } from "@/lib/date";
 
 const BUCKET = "case-files";
 
@@ -21,7 +22,7 @@ function formatSize(bytes: number | null) {
 }
 
 function todayLabel() {
-  return new Date().toLocaleDateString("en-GB").replaceAll("/", "-");
+  return formatIstDate(new Date()).replaceAll("/", "-");
 }
 
 // Turns camera photos into one multi-page PDF, entirely in the browser.
@@ -148,7 +149,7 @@ function FileItem({
             <span className="break-words text-sm text-foreground">{file.file_name}</span>
             <span className="text-[11px] text-muted">
               {formatSize(file.size_bytes)} · added{" "}
-              {new Date(file.uploaded_at).toLocaleDateString("en-GB")}
+              {formatIstDate(file.uploaded_at)}
             </span>
           </div>
         </div>

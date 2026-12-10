@@ -7,13 +7,14 @@ import {
   type SetNextHearingState,
 } from "@/app/actions";
 import { useLiveCases } from "@/components/live-cases";
+import { formatIsoDate } from "@/lib/date";
 
 const initialState: SetNextHearingState = { error: null, success: false };
 
 function formatDate(value: string | null) {
   if (!value) return "—";
   // Fixed locale so SSR and client hydration always agree.
-  return new Date(value + "T00:00:00").toLocaleDateString("en-GB");
+  return formatIsoDate(value);
 }
 
 function SaveButton() {
