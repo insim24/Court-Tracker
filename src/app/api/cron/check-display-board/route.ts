@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
           title: `Case coming up soon · ${listing.bench}`,
           body: `${listing.caseTitle} (${listing.caseNumber}) is #${listing.serialNo} in ${listing.bench} Court ${listing.courtNo} — now hearing #${currentItem}.`,
           url: "/cause-list",
-        });
+        }, request.nextUrl.origin);
         if (!result.ok && result.expired) {
           await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
         }

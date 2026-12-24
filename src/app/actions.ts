@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, CASE_FILES_BUCKET } from "@/lib/supabase/admin";
 import {
@@ -430,7 +431,7 @@ export async function unsubscribeFromPush(
 export async function sendTestPush(
   endpoint: string,
   testId: string,
-): Promise<{ error: string | null; expired?: boolean }> {
+): Promise<{ error: string | null; expired?: boolean; status?: number }> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("push_subscriptions")
@@ -440,13 +441,15 @@ export async function sendTestPush(
   if (error) return { error: error.message };
   if (!data) return { error: "This device isn't saved in the database." };
 
+  const host = (await headers()).get("host");
+  const origin = `${host?.startsWith("localhost") ? "http" : "https"}://${host}`;
   const result = await sendPush(data, {
     title: "Test notification",
     body: "Hearing alerts are working on this device. Tap to open the Cause List.",
     url: "/cause-list",
     testId: String(testId).slice(0, 64),
-  });
-  if (result.ok) return { error: null };
+  }, origin);
+  if (result.ok) return { error: null, status: result.status };
   if (result.expired) await unsubscribeFromPush(endpoint);
   return { error: result.error, expired: result.expired };
 }

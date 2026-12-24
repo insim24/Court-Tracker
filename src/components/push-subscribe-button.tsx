@@ -68,25 +68,31 @@ async function ensureSubscribed(): Promise<PushSubscription> {
   return sub;
 }
 
-// Resolves true once the service worker reports it displayed this test.
-function waitForArrival(testId: string, signal: AbortSignal): Promise<boolean> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => finish(false), 30_000);
-    function onMessage(event: MessageEvent) {
-      if (event.data?.type === "push-shown" && event.data.testId === testId) finish(true);
+// Resolves true once the service worker reports it displayed this test,
+// either by message or (iOS often loses those) by the receipt it leaves in
+// the shared cache. See confirmTest in public/sw.js.
+async function waitForArrival(testId: string, signal: AbortSignal): Promise<boolean> {
+  let arrived = false;
+  const onMessage = (event: MessageEvent) => {
+    if (event.data?.type === "push-shown" && event.data.testId === testId) arrived = true;
+  };
+  navigator.serviceWorker.addEventListener("message", onMessage);
+  const receipt = `/push-receipts/${encodeURIComponent(testId)}`;
+  const deadline = Date.now() + 30_000;
+  try {
+    while (!signal.aborted) {
+      // Read the clock before the check: the page may have been frozen past
+      // the deadline while the user was looking at the notification.
+      const timedOut = Date.now() > deadline;
+      if (!arrived) arrived = Boolean(await caches.match(receipt).catch(() => undefined));
+      if (arrived || timedOut) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    function onAbort() {
-      finish(false);
-    }
-    function finish(arrived: boolean) {
-      clearTimeout(timer);
-      navigator.serviceWorker.removeEventListener("message", onMessage);
-      signal.removeEventListener("abort", onAbort);
-      resolve(arrived);
-    }
-    navigator.serviceWorker.addEventListener("message", onMessage);
-    signal.addEventListener("abort", onAbort);
-  });
+    return arrived;
+  } finally {
+    navigator.serviceWorker.removeEventListener("message", onMessage);
+    void caches.delete("push-receipts").catch(() => {});
+  }
 }
 
 type Status =
@@ -212,9 +218,8 @@ export function PushSubscribeButton() {
         if (await arrival) {
           setMessage("Delivered to this device. Check your notifications.");
         } else {
-          setMessage(null);
-          setError(
-            "Sent, but this device hasn't confirmed it. Check your internet connection, and that notifications and background data are allowed for this app or browser.",
+          setMessage(
+            `The push service accepted it (HTTP ${result.status}), but the app couldn't confirm it was shown. If you can see the notification, alerts are working. If not, check that notifications are allowed for this app in your phone's settings and that Focus or Do Not Disturb is off.`,
           );
         }
       } finally {
