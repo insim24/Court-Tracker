@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SettingsButton } from "@/components/settings-button";
@@ -49,13 +50,9 @@ export function AppNav() {
       <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 rounded-lg">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-fg shadow-sm">
-              <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M12 3v18M5 21h14M6 7h12M6 7l-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z" />
-              </svg>
-            </span>
+            <Image src="/icons/icon-192.png" alt="" width={32} height={32} className="h-8 w-8 rounded-[9px] shadow-sm" priority />
             <span className="text-[15px] font-semibold tracking-tight text-foreground">
-              Court Tracker
+              CAT Case Tracker
             </span>
           </Link>
 

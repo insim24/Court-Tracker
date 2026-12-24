@@ -33,7 +33,12 @@ export async function syncLatestCauselist(
     }
 
     const client = supabase ?? createBackgroundClient();
+    // created_at is re-stamped on every fetch (the upsert overwrites it), so
+    // the newest created_at per bench is the "last fetched" time the cause
+    // list page shows.
+    const fetchedAt = new Date().toISOString();
     const rows = entries.map((e) => ({
+      created_at: fetchedAt,
       causelist_date: e.causelistDate || causelistDate,
       bench,
       court_no: e.courtNo,

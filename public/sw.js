@@ -3,14 +3,14 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Court Case Tracker", body: event.data?.text() ?? "" };
+    data = { title: "CAT Case Tracker", body: event.data?.text() ?? "" };
   }
 
-  const title = data.title || "Court Case Tracker";
+  const title = data.title || "CAT Case Tracker";
   const options = {
     body: data.body || "",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
     data: { url: data.url || "/cause-list" },
   };
 

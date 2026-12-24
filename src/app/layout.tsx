@@ -25,17 +25,22 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Court Case Tracker",
-  description: "Track court cases and upcoming hearings.",
-  manifest: "/manifest.json",
+  title: "CAT Case Tracker",
+  description: "Track CAT cases, cause lists and upcoming hearings.",
+  // The manifest link comes from src/app/manifest.ts (/manifest.webmanifest)
+  // and /favicon.ico from src/app/favicon.ico.
+  applicationName: "CAT Case Tracker",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Case Tracker",
+    title: "CAT Case Tracker",
   },
   icons: {
-    icon: "/icon-192.png",
-    apple: "/apple-touch-icon.png",
+    icon: [
+      { url: "/icons/favicon-64.png", sizes: "64x64", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
 };
 

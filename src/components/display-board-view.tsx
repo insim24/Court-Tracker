@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { DisplayBoardEntry } from "@/lib/adapters/cgat-displayboard";
 import { BENCH_SLUG, type Bench } from "@/lib/benches";
 import { EmptyState } from "@/components/ui";
+import type { BoardCase } from "@/components/causelist/types";
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -39,14 +40,53 @@ async function fetchBoard(bench: Bench): Promise<BoardResult> {
   }
 }
 
-function CourtRow({ entry }: { entry: DisplayBoardEntry }) {
+// How close the court is to my nearest case still to come in it.
+const NEAR_ITEMS = 5;
+
+type Proximity =
+  | { kind: "now"; item: BoardCase }
+  | { kind: "near" | "later"; item: BoardCase; away: number }
+  | null;
+
+function proximity(entry: DisplayBoardEntry, mine: BoardCase[]): Proximity {
+  const inCourt = mine.filter((c) =>
+    entry.courtNo === "Registrar Court" ? c.courtNo === null : String(c.courtNo) === entry.courtNo,
+  );
+  if (inCourt.length === 0) return null;
+  const norm = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+  const now = inCourt.find(
+    (c) =>
+      (entry.caseNo && norm(entry.caseNo).includes(norm(c.caseNo))) ||
+      (entry.itemNo !== null && c.serialNo === entry.itemNo),
+  );
+  if (entry.inSession && now) return { kind: "now", item: now };
+  const current = entry.inSession ? (entry.itemNo ?? 0) : 0;
+  const upcoming = inCourt
+    .filter((c) => c.serialNo !== null && c.serialNo > current)
+    .sort((a, b) => (a.serialNo as number) - (b.serialNo as number));
+  if (upcoming.length === 0) return null;
+  const away = (upcoming[0].serialNo as number) - current;
+  return { kind: entry.inSession && away <= NEAR_ITEMS ? "near" : "later", item: upcoming[0], away };
+}
+
+function CourtRow({ entry, mine }: { entry: DisplayBoardEntry; mine: BoardCase[] }) {
   const label =
     entry.courtNo === "Registrar Court"
       ? "Registrar Court"
       : `Court ${entry.courtNo}`;
+  const prox = proximity(entry, mine);
 
   return (
-    <li className="flex flex-col gap-0.5 rounded-xl bg-surface-hover/60 px-3 py-2.5">
+    <li
+      className={[
+        "flex flex-col gap-0.5 rounded-xl px-3 py-2.5 transition-colors",
+        prox?.kind === "now"
+          ? "bg-emerald-50 ring-2 ring-emerald-400 dark:bg-emerald-950/40"
+          : prox?.kind === "near"
+            ? "bg-amber-50 ring-2 ring-amber-300 dark:bg-amber-950/40"
+            : "bg-surface-hover/60",
+      ].join(" ")}
+    >
       <div className="flex items-baseline justify-between gap-2">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase">
           <span className="relative flex h-2 w-2">
@@ -90,11 +130,36 @@ function CourtRow({ entry }: { entry: DisplayBoardEntry }) {
           </span>
         )
       )}
+      {prox && (
+        <span
+          className={[
+            "mt-1 flex items-center gap-1.5 text-xs font-semibold",
+            prox.kind === "now"
+              ? "text-emerald-800 dark:text-emerald-300"
+              : prox.kind === "near"
+                ? "text-amber-800 dark:text-amber-300"
+                : "text-accent-strong",
+          ].join(" ")}
+        >
+          {prox.kind === "now"
+            ? `Your case is being heard now · Sl. ${prox.item.serialNo ?? "—"}`
+            : prox.kind === "near"
+              ? `Your Sl. ${prox.item.serialNo} is ${prox.away} away · get ready`
+              : `Your Sl. ${prox.item.serialNo}${entry.inSession ? ` · ${prox.away} to go` : " is listed here"}`}
+        </span>
+      )}
     </li>
   );
 }
 
-export function DisplayBoardView({ bench }: { bench: Bench }) {
+export function DisplayBoardView({
+  bench,
+  myCases = [],
+}: {
+  bench: Bench;
+  // My cases listed today on this bench, to highlight when they're near.
+  myCases?: BoardCase[];
+}) {
   const [entries, setEntries] = useState<DisplayBoardEntry[]>([]);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -172,7 +237,7 @@ export function DisplayBoardView({ bench }: { bench: Bench }) {
       {sorted.length > 0 && (
         <ul className="flex flex-col gap-2">
           {sorted.map((entry, i) => (
-            <CourtRow key={`${entry.courtNo}-${i}`} entry={entry} />
+            <CourtRow key={`${entry.courtNo}-${i}`} entry={entry} mine={myCases} />
           ))}
         </ul>
       )}
