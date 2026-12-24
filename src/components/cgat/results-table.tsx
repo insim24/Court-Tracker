@@ -70,7 +70,7 @@ export function CgatResultsTable({ results }: { results: NormalizedCgatResult[] 
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="sticky top-14 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-background/90 px-1 py-2 backdrop-blur">
+      <div className="sticky top-[72px] z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-background/90 px-1 py-2 backdrop-blur">
         <h2 className="section-title">
           {results.length} result{results.length === 1 ? "" : "s"}
         </h2>

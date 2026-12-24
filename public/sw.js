@@ -9,8 +9,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "CAT Case Tracker";
   const options = {
     body: data.body || "",
-    icon: "/icons/icon-v3-192.png",
-    badge: "/icons/icon-v3-96.png",
+    icon: "/icons/icon-v4-192.png",
+    badge: "/icons/icon-v4-96.png",
     data: { url: data.url || "/cause-list" },
   };
 

@@ -49,16 +49,16 @@ export function AppNav() {
     <>
       {/* Deep emerald brand bar, the same on every page and theme. */}
       <header className="sticky top-0 z-40 border-b border-black/20 bg-[#0D3928] text-white shadow-md">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-[68px] w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           {/* Emblem on the left, firm name beside it. On narrow phones the
               name wraps to "SMA Law / Associates" rather than being cut. */}
           <Link href="/" className="flex min-w-0 items-center gap-3 rounded-lg" aria-label="SMA Law Associates, CAT Case Tracker home">
             <Image
-              src="/icons/logo-mark-gold-v3.png"
+              src="/icons/logo-mark-gold-v4.png"
               alt=""
-              width={44}
-              height={44}
-              className="h-11 w-11 shrink-0"
+              width={54}
+              height={54}
+              className="h-[54px] w-[54px] shrink-0"
               priority
             />
             <span className="flex flex-col font-[family-name:var(--font-brand)] text-[19px] leading-[1.02] font-semibold tracking-[0.02em] text-[#E8D5A6] min-[420px]:flex-row min-[420px]:gap-[0.3em] min-[420px]:text-[22px] min-[420px]:leading-none sm:text-[25px]">
