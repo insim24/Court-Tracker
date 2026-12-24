@@ -54,7 +54,7 @@ export function AppNav() {
               name wraps to "SMA Law / Associates" rather than being cut. */}
           <Link href="/" className="flex min-w-0 items-center gap-3 rounded-lg" aria-label="SMA Law Associates, CAT Case Tracker home">
             <Image
-              src="/icons/logo-mark-gold.png"
+              src="/icons/logo-mark-gold-v3.png"
               alt=""
               width={44}
               height={44}

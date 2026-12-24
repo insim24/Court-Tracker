@@ -44,11 +44,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/favicon-v2.ico", sizes: "16x16 32x32 48x48 64x64" },
-      { url: "/icons/favicon-v2.png", sizes: "64x64", type: "image/png" },
-      { url: "/icons/icon-v2-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/favicon-v3.ico", sizes: "16x16 24x24 32x32 48x48 64x64 128x128 256x256" },
+      { url: "/icons/favicon-v3.png", sizes: "64x64", type: "image/png" },
+      { url: "/icons/icon-v3-192.png", sizes: "192x192", type: "image/png" },
     ],
-    apple: [{ url: "/icons/apple-touch-icon-v2.png", sizes: "180x180" }],
+    apple: [{ url: "/icons/apple-touch-icon-v3.png", sizes: "180x180" }],
   },
 };
 
