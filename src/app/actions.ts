@@ -11,6 +11,7 @@ import {
 } from "@/lib/adapters/cgat-cases";
 import { fetchAllOrders } from "@/lib/adapters/cgat-orders";
 import { syncLatestCauselists } from "@/lib/causelist-sync";
+import { sendPush, type StoredSubscription } from "@/lib/push";
 import {
   benchesFor,
   caseBench,
@@ -393,15 +394,22 @@ export type PushSubscriptionInput = {
 export async function subscribeToPush(
   subscription: PushSubscriptionInput,
 ): Promise<{ error: string | null }> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("push_subscriptions").upsert(
-    {
-      endpoint: subscription.endpoint,
-      p256dh: subscription.keys.p256dh,
-      auth: subscription.keys.auth,
-    },
-    { onConflict: "endpoint" },
-  );
+  const { endpoint, keys } = subscription;
+  if (!endpoint?.startsWith("https://") || !keys?.p256dh || !keys?.auth) {
+    return { error: "The browser returned an incomplete push subscription." };
+  }
+  // The table has no UPDATE policy for the public key, so re-saving a device
+  // that's already stored fails under RLS. The service-role client can.
+  const supabase = createAdminClient();
+  if (!supabase) {
+    return { error: "The server is missing its Supabase service key." };
+  }
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .upsert(
+      { endpoint, p256dh: keys.p256dh, auth: keys.auth },
+      { onConflict: "endpoint" },
+    );
   return { error: error?.message ?? null };
 }
 
@@ -414,6 +422,33 @@ export async function unsubscribeFromPush(
     .delete()
     .eq("endpoint", endpoint);
   return { error: error?.message ?? null };
+}
+
+// Pushes a test message to one device only: the one whose endpoint is given.
+// Reads the keys back from the database, so success also proves the
+// subscription was saved.
+export async function sendTestPush(
+  endpoint: string,
+  testId: string,
+): Promise<{ error: string | null; expired?: boolean }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("push_subscriptions")
+    .select("endpoint, p256dh, auth")
+    .eq("endpoint", endpoint)
+    .maybeSingle<StoredSubscription>();
+  if (error) return { error: error.message };
+  if (!data) return { error: "This device isn't saved in the database." };
+
+  const result = await sendPush(data, {
+    title: "Test notification",
+    body: "Hearing alerts are working on this device. Tap to open the Cause List.",
+    url: "/cause-list",
+    testId: String(testId).slice(0, 64),
+  });
+  if (result.ok) return { error: null };
+  if (result.expired) await unsubscribeFromPush(endpoint);
+  return { error: result.error, expired: result.expired };
 }
 
 // Deletes a case's order rows that the fetch stamped `stamp` didn't

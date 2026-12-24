@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import webpush from "web-push";
 import { createBackgroundClient } from "@/lib/supabase/background";
 import {
   getTrackedListingsForDate,
@@ -8,6 +7,7 @@ import {
 import { fetchDisplayBoard } from "@/lib/adapters/cgat-displayboard";
 import { BENCHES, type Bench } from "@/lib/benches";
 import { todayIso } from "@/lib/date";
+import { sendPush, type StoredSubscription } from "@/lib/push";
 
 // How many serials ahead counts as "coming up soon".
 const ALERT_THRESHOLD = 2;
@@ -42,43 +42,29 @@ export async function POST(request: NextRequest) {
   const alreadyAlerted = new Set(
     ((existingAlerts as { case_id: string }[] | null) ?? []).map((a) => a.case_id),
   );
-  const subs =
-    (subscriptions as { endpoint: string; p256dh: string; auth: string }[] | null) ??
-    [];
+  const subs = (subscriptions as StoredSubscription[] | null) ?? [];
 
-  const vapidConfigured =
-    !!process.env.VAPID_SUBJECT &&
-    !!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY &&
-    !!process.env.VAPID_PRIVATE_KEY;
-  if (vapidConfigured) {
-    webpush.setVapidDetails(
-      process.env.VAPID_SUBJECT!,
-      process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-      process.env.VAPID_PRIVATE_KEY!,
-    );
-  }
-
-  async function sendAlert(listing: TrackedListing, currentItem: number) {
-    if (vapidConfigured && subs.length > 0) {
-      const payload = JSON.stringify({
-        title: `Case coming up soon · ${listing.bench}`,
-        body: `${listing.caseTitle} (${listing.caseNumber}) is #${listing.serialNo} in ${listing.bench} Court ${listing.courtNo} — now hearing #${currentItem}.`,
-        url: "/cause-list",
-      });
-      for (const sub of subs) {
-        try {
-          await webpush.sendNotification(
-            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-            payload,
-          );
-        } catch (err) {
-          const statusCode = (err as { statusCode?: number }).statusCode;
-          if (statusCode === 404 || statusCode === 410) {
-            await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
-          }
+  // Returns whether at least one device got the alert. Only then is the case
+  // marked as alerted for the day, so a failed send is retried next poll.
+  async function sendAlert(
+    listing: TrackedListing,
+    currentItem: number,
+  ): Promise<boolean> {
+    const results = await Promise.all(
+      subs.map(async (sub) => {
+        const result = await sendPush(sub, {
+          title: `Case coming up soon · ${listing.bench}`,
+          body: `${listing.caseTitle} (${listing.caseNumber}) is #${listing.serialNo} in ${listing.bench} Court ${listing.courtNo} — now hearing #${currentItem}.`,
+          url: "/cause-list",
+        });
+        if (!result.ok && result.expired) {
+          await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
         }
-      }
-    }
+        return result.ok;
+      }),
+    );
+    if (!results.some(Boolean)) return false;
+
     await supabase.from("display_board_alerts").insert({
       case_id: listing.caseId,
       causelist_date: today,
@@ -87,6 +73,7 @@ export async function POST(request: NextRequest) {
       board_serial_at_alert: currentItem,
     });
     alreadyAlerted.add(listing.caseId);
+    return true;
   }
 
   async function checkBench(bench: Bench): Promise<BenchReport> {
@@ -121,8 +108,7 @@ export async function POST(request: NextRequest) {
       if (currentItem === undefined) continue;
       const gap = listing.serialNo! - currentItem;
       if (gap < 0 || gap > ALERT_THRESHOLD) continue;
-      await sendAlert(listing, currentItem);
-      alertsSent++;
+      if (await sendAlert(listing, currentItem)) alertsSent++;
     }
     return { bench, checked: relevant.length, alertsSent };
   }
