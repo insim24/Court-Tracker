@@ -25,15 +25,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CAT Case Tracker",
+  title: "SMA Law Associates",
   description: "Track CAT cases, cause lists and upcoming hearings.",
   // The manifest link comes from src/app/manifest.ts (/manifest.webmanifest)
   // and /favicon.ico from src/app/favicon.ico.
-  applicationName: "CAT Case Tracker",
+  applicationName: "SMA Law Associates",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "CAT Case Tracker",
+    title: "SMA Law Associates",
   },
   icons: {
     icon: [
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f2f6fc",
+  themeColor: "#0D3928",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

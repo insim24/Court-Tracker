@@ -47,16 +47,24 @@ export function AppNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 rounded-lg">
-            <Image src="/icons/icon-192.png" alt="" width={32} height={32} className="h-8 w-8 rounded-[9px] shadow-sm" priority />
-            <span className="text-[15px] font-semibold tracking-tight text-foreground">
-              CAT Case Tracker
+      {/* Deep emerald brand bar, the same on every page and theme. */}
+      <header className="sticky top-0 z-40 border-b border-black/20 bg-[#0D3928] text-white shadow-md">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link href="/" className="flex min-w-0 items-center gap-3 rounded-lg">
+            <Image
+              src="/icons/logo-mark-gold.png"
+              alt="SMA Law Associates logo"
+              width={44}
+              height={44}
+              className="h-11 w-11 shrink-0"
+              priority
+            />
+            <span className="truncate font-serif text-lg font-semibold tracking-wide text-[#E0C07C] sm:text-xl">
+              SMA Law Associates
             </span>
           </Link>
 
-          <nav aria-label="Pages" className="hidden items-center gap-1 rounded-full border border-border bg-surface p-1 shadow-sm md:flex">
+          <nav aria-label="Pages" className="hidden items-center gap-1 rounded-full border border-white/15 bg-white/10 p-1 md:flex">
             {LINKS.map((l) => {
               const active = isActive(pathname, l.href);
               return (
@@ -67,8 +75,8 @@ export function AppNav() {
                   className={[
                     "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
                     active
-                      ? "bg-primary text-primary-fg shadow-sm"
-                      : "text-muted hover:bg-surface-hover hover:text-foreground",
+                      ? "bg-[#E0C07C] text-[#0D3928] shadow-sm"
+                      : "text-white/80 hover:bg-white/10 hover:text-white",
                   ].join(" ")}
                 >
                   {l.label}

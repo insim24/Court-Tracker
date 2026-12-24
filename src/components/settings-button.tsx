@@ -92,7 +92,7 @@ export function SettingsButton() {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-muted shadow-sm transition-colors hover:bg-surface-hover hover:text-foreground active:scale-95"
+        className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white active:scale-95"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
