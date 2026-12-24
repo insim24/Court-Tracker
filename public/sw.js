@@ -3,10 +3,10 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "SMA Law Associates", body: event.data?.text() ?? "" };
+    data = { title: "CAT Case Tracker", body: event.data?.text() ?? "" };
   }
 
-  const title = data.title || "SMA Law Associates";
+  const title = data.title || "CAT Case Tracker";
   const options = {
     body: data.body || "",
     icon: "/icons/icon-192.png",

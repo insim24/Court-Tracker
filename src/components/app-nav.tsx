@@ -53,14 +53,14 @@ export function AppNav() {
           <Link href="/" className="flex min-w-0 items-center gap-3 rounded-lg">
             <Image
               src="/icons/logo-mark-gold.png"
-              alt="SMA Law Associates logo"
+              alt="CAT Case Tracker logo"
               width={44}
               height={44}
               className="h-11 w-11 shrink-0"
               priority
             />
             <span className="truncate font-serif text-lg font-semibold tracking-wide text-[#E0C07C] sm:text-xl">
-              SMA Law Associates
+              CAT Case Tracker
             </span>
           </Link>
 

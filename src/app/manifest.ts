@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // Served at /manifest.webmanifest; Next.js adds the <link rel="manifest">.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SMA Law Associates",
-    short_name: "SMA Law",
+    name: "CAT Case Tracker",
+    short_name: "CAT Tracker",
     description:
       "Track CAT cases, cause lists and live hearing alerts for the Srinagar and Jammu benches.",
     start_url: "/",
